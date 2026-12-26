@@ -65,3 +65,28 @@ against the uniform 4-FSK control, with equal bit rate, equal preamble and
 packet overhead, and both equal-`Eb/N0` and equal-bandwidth views.
 
 Run `python -m dx4.comparison` for the ideal synchronized curve table.
+
+
+## First ideal synchronized result
+
+The CI comparison run used 120,000 information bits per curve and the same
+payload bit sequence. At 10 dB Eb/N0 it measured:
+
+| Scheme | BER | Errors / bits | 95% Wilson upper bound | Symbol rate | Tone span |
+|---|---:|---:|---:|---:|---:|
+| 2-FSK | 0.0041917 | 503 / 120,000 | 0.0045734 | 1,200 sym/s | 1,200 Hz |
+| Uniform 4-FSK | 0.00009167 | 11 / 120,000 | 0.0001642 | 600 sym/s | 1,800 Hz |
+| DX-4 CP4FSK (current control) | 0.00009167 | 11 / 120,000 | 0.0001642 | 600 sym/s | 1,800 Hz |
+
+The uniform 4-FSK control has lower BER than 2-FSK in this ideal,
+symbol-synchronous run, but its tone span is 50% wider. This is an equal
+information-rate and equal-Eb/N0 comparison, **not** an equal-bandwidth
+comparison. Occupied bandwidth has not yet been measured with a specified
+spectral mask/measurement method, so tone span must not be presented as
+occupied bandwidth.
+
+The current DX-4 row is bit-for-bit identical to uniform 4-FSK. It shows no
+DX-4-specific advantage. The next decisive work is (1) validate the acquisition
+receiver under offset and clock error, (2) measure occupied bandwidth, and
+(3) optimize a genuinely nonuniform/pulse-shaped DX-4 candidate under both
+equal-Eb/N0 and equal-bandwidth constraints.
