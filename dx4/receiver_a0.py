@@ -26,12 +26,12 @@ def _sinusoid_guard(edge: np.ndarray, count: int, sample_rate: float, *, before:
     best = fit_grid(coarse)
     fine = np.arange(max(700.0, best - 2.0), min(3100.0, best + 2.0) + 0.05, 0.1)
     frequency = fit_grid(fine)
-    angle = 2.0 * np.pi * frequency * n / 48_000.0
+    angle = 2.0 * np.pi * frequency * n / sample_rate
     design = np.column_stack((np.cos(angle), np.sin(angle)))
     coefficients, *_ = np.linalg.lstsq(design, window, rcond=None)
     future_n = (np.arange(-count, 0, dtype=float) if before
                 else np.arange(window.size, window.size + count, dtype=float))
-    future_angle = 2.0 * np.pi * frequency * future_n / 48_000.0
+    future_angle = 2.0 * np.pi * frequency * future_n / sample_rate
     return (coefficients[0] * np.cos(future_angle) +
             coefficients[1] * np.sin(future_angle))
 
@@ -97,8 +97,16 @@ def receive(samples: np.ndarray, preamble: np.ndarray, payload_symbols: int,
         raise ValueError("frequency_offsets_hz must not be empty")
     total = known.size + payload_symbols
     sps = config.samples_per_symbol
-    if x.size < total * sps + 1:
+    required_samples = total * sps
+    if x.size < required_samples:
         raise ValueError("waveform is too short for preamble and payload")
+    # The transmitted burst contains exactly total*sps samples. For the final
+    # discriminator interval, synthesize one analysis-only sample by fitting
+    # the locally constant final-symbol sinusoid. It is never transmitted.
+    if x.size == required_samples:
+        edge = x[-min(80, x.size):]
+        terminal = _sinusoid_guard(edge, 1, config.sample_rate, before=False)
+        x = np.concatenate((x, terminal))
     expected = frequency_trajectory(known, config)
     peak = float(np.max(np.abs(x)))
     if peak <= 1e-12:
