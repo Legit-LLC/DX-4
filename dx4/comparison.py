@@ -64,7 +64,7 @@ def add_awgn_ebn0(samples: np.ndarray, ebn0_db: float, bit_rate: float,
 def run_ideal_comparison(
     ebn0_points: tuple[float, ...] = (0., 2., 4., 6., 8., 10.),
     *,
-    bit_count: int = 24000,
+    bit_count: int = 120000,
     seed: int = 20261226,
 ) -> list[dict[str, float | str | int]]:
     """Common-random-bit ideal timing comparison; no sync overhead included."""
@@ -94,9 +94,19 @@ def run_ideal_comparison(
                 detected[i] = int(np.argmax(np.abs(refs @ block) ** 2))
             detected_bits = symbols_to_bits(detected, scheme.bits_per_symbol)
             error_count = int(np.count_nonzero(source_bits != detected_bits))
+            estimate = error_count / usable
+            # Two-sided 95% Wilson interval upper endpoint, avoiding a
+            # misleading zero-width interval when no errors are observed.
+            z = 1.959963984540054
+            denom = 1.0 + z * z / usable
+            center = (estimate + z * z / (2.0 * usable)) / denom
+            half = z * np.sqrt(
+                estimate * (1.0 - estimate) / usable +
+                z * z / (4.0 * usable * usable)
+            ) / denom
             rows.append({"scheme": name, "ebn0_db": float(ebn0),
-                         "ber": error_count / usable, "errors": error_count,
-                         "bits": usable, "bit_rate": 1200})
+                         "ber": estimate, "ber_upper_95": center + half,
+                         "errors": error_count, "bits": usable, "bit_rate": 1200})
     return rows
 
 
@@ -168,7 +178,8 @@ def main() -> None:
     for row in run_ideal_comparison():
         print(
             f"{row['scheme']:14s} Eb/N0={row['ebn0_db']:5.1f} dB "
-            f"BER={row['ber']:.6g} ({row['errors']}/{row['bits']})"
+            f"BER={row['ber']:.6g} upper95={row['ber_upper_95']:.6g} "
+            f"({row['errors']}/{row['bits']})"
         )
 
 
