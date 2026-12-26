@@ -1,7 +1,14 @@
 package com.legitllc.dx4
 
 import android.os.Bundle
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import java.text.DateFormat
+import java.util.Date
 
 private enum class Screen(val label: String) {
     HOME("Home"), MESSAGES("Messages"), RADIO("Radio"), SETTINGS("Settings")
@@ -76,6 +87,7 @@ private fun Dx4App() {
                             messages = messages + Message(body)
                         }
                     )
+                    Screen.LOCATION -> LocationScreen()
                     Screen.RADIO -> RadioScreen(
                         route = audioRoute,
                         onRouteChange = { audioRoute = it },
@@ -240,5 +252,85 @@ private fun SettingsScreen(cwIdEnabled: Boolean, onCwIdChange: (Boolean) -> Unit
         HorizontalDivider()
         InfoCard("BUILD", "0.1.0", "Early application shell")
         InfoCard("PRIVACY", "Local only", "This build does not upload messages or location.")
+    }
+}
+
+
+@Composable
+private fun LocationScreen() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("No location fix loaded") }
+    var coordinates by remember { mutableStateOf<String?>(null) }
+    var fixTime by remember { mutableStateOf<String?>(null) }
+
+    fun loadLastKnownLocation() {
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val candidates = manager.getProviders(true).mapNotNull { provider ->
+            try {
+                manager.getLastKnownLocation(provider)
+            } catch (_: SecurityException) {
+                null
+            }
+        }
+        val best = candidates.maxByOrNull(Location::getTime)
+        if (best == null) {
+            coordinates = null
+            fixTime = null
+            status = "No cached location is available. Enable device location and try again."
+        } else {
+            coordinates = "%.6f, %.6f".format(best.latitude, best.longitude)
+            fixTime = DateFormat.getDateTimeInstance().format(Date(best.time))
+            status = "Last-known device location"
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
+            loadLastKnownLocation()
+        } else {
+            status = "Location permission was not granted."
+            coordinates = null
+            fixTime = null
+        }
+    }
+
+    PageColumn {
+        PageTitle("GPS / GNSS", "Position information for DX-4 messages")
+        InfoCard(
+            "LOCATION STATUS",
+            if (coordinates == null) "Unavailable" else "Fix available",
+            status
+        )
+        if (coordinates != null) {
+            InfoCard("COORDINATES", coordinates!!, "Latitude, longitude")
+            InfoCard("FIX TIMESTAMP", fixTime ?: "Unknown", "Timestamp supplied by Android location provider")
+        }
+        Button(
+            onClick = {
+                val fine = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val coarse = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (fine || coarse) loadLastKnownLocation()
+                else permissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Get last-known location") }
+        Text(
+            "This reads Android's cached location only; it does not continuously track you or transmit coordinates. Fresh-fix acquisition and packet sharing are not yet implemented.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp
+        )
     }
 }
