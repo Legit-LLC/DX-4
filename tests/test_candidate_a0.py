@@ -29,8 +29,10 @@ def test_dx4_a0_waveform_is_distinct_from_uniform_four_fsk_control():
     symbols = np.tile(np.array([0, 3, 1, 2, 2, 0, 3, 1]), 4)
     dx4 = dx4a0_modulate(symbols, cfg)
     control = fsk_modulate(symbols, schemes()["4-FSK"][1])
-    assert dx4.shape == control.shape
-    assert not np.allclose(dx4, control)
+    # A0 includes one terminal sample so a phase discriminator can observe
+    # the complete final symbol interval; compare the common sample span.
+    assert dx4[:-1].shape == control.shape
+    assert not np.allclose(dx4[:-1], control)
 
 
 def test_dx4_a0_audio_frequency_ceiling_and_phase_continuity():
