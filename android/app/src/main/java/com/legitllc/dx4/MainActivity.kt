@@ -1,0 +1,244 @@
+package com.legitllc.dx4
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private enum class Screen(val label: String) {
+    HOME("Home"), MESSAGES("Messages"), RADIO("Radio"), SETTINGS("Settings")
+}
+
+private data class Message(val body: String, val direction: String = "Draft")
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { Dx4App() }
+    }
+}
+
+@Composable
+private fun Dx4App() {
+    var screen by remember { mutableStateOf(Screen.HOME) }
+    var messages by remember { mutableStateOf(listOf<Message>()) }
+    var audioRoute by remember { mutableStateOf("Acoustic coupling") }
+    var receiveEnabled by remember { mutableStateOf(false) }
+    var cwIdEnabled by remember { mutableStateOf(false) }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = androidx.compose.ui.graphics.Color(0xFF8FB7FF),
+            secondary = androidx.compose.ui.graphics.Color(0xFF80CBC4),
+            background = androidx.compose.ui.graphics.Color(0xFF101318),
+            surface = androidx.compose.ui.graphics.Color(0xFF191F27)
+        )
+    ) {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    Screen.entries.forEach { item ->
+                        NavigationBarItem(
+                            selected = screen == item,
+                            onClick = { screen = item },
+                            icon = { Text(item.label.take(1)) },
+                            label = { Text(item.label) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Surface(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                when (screen) {
+                    Screen.HOME -> HomeScreen(
+                        messageCount = messages.size,
+                        receiveEnabled = receiveEnabled,
+                        onOpenMessages = { screen = Screen.MESSAGES },
+                        onOpenRadio = { screen = Screen.RADIO }
+                    )
+                    Screen.MESSAGES -> MessagesScreen(
+                        messages = messages,
+                        onAddDraft = { body ->
+                            messages = messages + Message(body)
+                        }
+                    )
+                    Screen.RADIO -> RadioScreen(
+                        route = audioRoute,
+                        onRouteChange = { audioRoute = it },
+                        receiveEnabled = receiveEnabled,
+                        onReceiveChange = { receiveEnabled = it }
+                    )
+                    Screen.SETTINGS -> SettingsScreen(
+                        cwIdEnabled = cwIdEnabled,
+                        onCwIdChange = { cwIdEnabled = it }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun PageTitle(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, value: String, detail: String) {
+    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    messageCount: Int,
+    receiveEnabled: Boolean,
+    onOpenMessages: () -> Unit,
+    onOpenRadio: () -> Unit
+) {
+    PageColumn {
+        PageTitle("DX-4", "Digital communications")
+        InfoCard("MODEM", "Research build 0.1", "CP4FSK waveform laboratory connected to this app roadmap")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) { InfoCard("MESSAGES", messageCount.toString(), "Local drafts") }
+            Box(Modifier.weight(1f)) {
+                InfoCard("RECEIVER", if (receiveEnabled) "Enabled" else "Standby", "Audio receive state")
+            }
+        }
+        Button(onClick = onOpenMessages, modifier = Modifier.fillMaxWidth()) {
+            Text("Open messages")
+        }
+        OutlinedButton(onClick = onOpenRadio, modifier = Modifier.fillMaxWidth()) {
+            Text("Configure radio audio")
+        }
+        Text(
+            "Transmit is not connected in this build. Messages remain local drafts until a validated modem and radio transport are implemented.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp
+        )
+    }
+}
+
+@Composable
+private fun MessagesScreen(messages: List<Message>, onAddDraft: (String) -> Unit) {
+    var draft by remember { mutableStateOf("") }
+    PageColumn {
+        PageTitle("Messages", "Compose and manage outgoing text")
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Message") },
+            minLines = 3
+        )
+        Button(
+            onClick = {
+                val value = draft.trim()
+                if (value.isNotEmpty()) {
+                    onAddDraft(value)
+                    draft = ""
+                }
+            },
+            enabled = draft.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Save as draft") }
+        Text("OUTBOX", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (messages.isEmpty()) {
+            Text("No messages yet. New messages are saved locally as drafts.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(messages) { message ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(message.body)
+                            Text(message.direction, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RadioScreen(
+    route: String,
+    onRouteChange: (String) -> Unit,
+    receiveEnabled: Boolean,
+    onReceiveChange: (Boolean) -> Unit
+) {
+    PageColumn {
+        PageTitle("Radio interface", "Audio routing and modem controls")
+        Text("Connection method", fontWeight = FontWeight.SemiBold)
+        listOf("Acoustic coupling", "Wired audio").forEach { option ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = route == option, onClick = { onRouteChange(option) })
+                Text(option)
+            }
+        }
+        HorizontalDivider()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Receive monitor", fontWeight = FontWeight.SemiBold)
+                Text("UI state only; audio capture is not wired yet.", fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = receiveEnabled, onCheckedChange = onReceiveChange)
+        }
+        InfoCard("SELECTED ROUTE", route, "Hardware detection and audio DSP are upcoming.")
+        Text(
+            "No transmit action is available. The app will not key a radio or emit audio automatically.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp
+        )
+    }
+}
+
+@Composable
+private fun SettingsScreen(cwIdEnabled: Boolean, onCwIdChange: (Boolean) -> Unit) {
+    PageColumn {
+        PageTitle("Settings", "Application preferences")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Audible Morse ID option", fontWeight = FontWeight.SemiBold)
+                Text("Preference only; tone generation is not implemented.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+            }
+            Switch(checked = cwIdEnabled, onCheckedChange = onCwIdChange)
+        }
+        HorizontalDivider()
+        InfoCard("BUILD", "0.1.0", "Early application shell")
+        InfoCard("PRIVACY", "Local only", "This build does not upload messages or location.")
+    }
+}
