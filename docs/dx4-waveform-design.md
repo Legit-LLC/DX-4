@@ -24,7 +24,7 @@ The dx4.candidate_a0 module implements the first distinct exploratory waveform:
 
 - Four nonuniform nominal frequency states: 1120, 1640, 2120, and 2680 Hz.
 - 600 symbols/s, two information bits per symbol before coding.
-- A symmetric five-symbol finite-memory frequency-shaping pulse with taps
+- A causal five-symbol finite-memory frequency-shaping pulse with taps
   proportional to [1, 2, 3, 2, 1].
 - Phase is accumulated continuously sample by sample; it is never reset at a
   symbol boundary.
@@ -36,12 +36,13 @@ modulation literature, optimality, regulatory compliance, or demonstrated
 performance. The chosen state locations and pulse are initial design points
 for a search, not final optimized parameters.
 
-The current implementation is an offline burst generator. It does not yet
-include a matched sequence detector, streaming FIR state, preamble acquisition
-for this waveform, FEC, packet framing integration, or radio-path calibration.
-Because the frequency pulse introduces memory, a memoryless symbol correlator
-is not an adequate final receiver. Candidate evaluation must use a detector
-that accounts for the pulse memory.
+The implementation now includes an offline burst generator and a Viterbi
+detector for ideal per-symbol frequency-discriminator observations. The
+detector explicitly models the five-tap pulse memory. It is not yet a complete
+passband receiver: timing recovery, phase/frequency acquisition, a measured
+observation-noise model, streaming FIR state, preamble acquisition for this
+waveform, FEC, packet framing integration, and radio-path calibration remain
+outstanding.
 
 ## Required optimization and measurement
 
