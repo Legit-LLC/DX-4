@@ -61,3 +61,15 @@ goodput. It supersedes the earlier idealized 1/2-rate budget figure when
 evaluating this actual encoder because it includes trellis termination and
 interleaver padding. It still excludes any additional burst-level length
 field, sync field, or other framing not yet implemented.
+
+
+## Exact transmitted sample duration
+
+`modulate()` retains one extra analysis sample so standalone discriminator
+experiments can measure the final phase increment. The burst wrapper removes
+that sample before exposing `DX4A0Burst.samples`. A transmitted burst therefore
+contains exactly `symbol_count * samples_per_symbol` samples, with no
+one-sample overrun beyond its symbol duration. The offline receiver estimates
+one terminal analysis-only sample from the final symbol's locally constant
+sinusoid when needed; that synthetic sample is not part of the transmitted
+burst. The edge extrapolator uses the configured sample rate.
