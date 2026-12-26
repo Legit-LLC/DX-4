@@ -92,3 +92,10 @@ given the original byte length. See
 [the A0 burst integration notes](docs/a0-burst-integration.md). This remains
 a simulated offline reference; it is not a streaming implementation or a
 real-radio validation.
+
+
+For the current 600-symbol/s A0 candidate, the integrated encoder's calculated
+maximum application payload is 50 bytes when carrying the existing 14-byte
+Android packet envelope, using a 64-symbol preamble and the current eight-row
+interleaver. The calculation includes the link CRC, convolutional-code tail
+bits, and interleaver padding; see the integration notes for the arithmetic.
