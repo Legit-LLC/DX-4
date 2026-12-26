@@ -8,10 +8,11 @@ specified in docs/dx4-waveform-design.md and implemented in
 dx4/candidate_a0.py. It combines nonuniform frequency states with finite-memory
 frequency shaping and continuous phase accumulation.
 
-DX4-A0 currently has an offline transmitter only. A sequence detector that
-models the pulse memory, burst synchronization, FEC integration, and measured
-radio-audio channel validation remain outstanding. Do not report a DX-4 BER
-advantage until those pieces permit a fair comparison.
+DX4-A0 has an offline transmitter and a Viterbi detector for ideal per-symbol
+frequency observations. Passband frequency discrimination, burst synchronization,
+a calibrated observation-noise model, FEC integration, and measured radio-audio
+channel validation remain outstanding. Do not report a DX-4 BER advantage until
+those pieces permit a fair comparison.
 
 ## Fair-comparison rules
 
@@ -41,7 +42,7 @@ rules.
 
 ## Required next experiments
 
-- Implement a sequence detector for DX4-A0's finite-memory frequency pulse.
+- Integrate and validate the DX4-A0 Viterbi detector with passband frequency discrimination.
 - Optimize nonuniform state locations and pulse coefficients jointly.
 - Add packet preamble acquisition and timing/frequency recovery for DX4-A0.
 - Compare against 2-FSK and uniform 4-FSK at equal information rate and
