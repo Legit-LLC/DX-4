@@ -34,3 +34,24 @@ Eb/N0 curves or as real-radio performance.
 
 See [docs/experiment-plan.md](docs/experiment-plan.md) for controlled comparison
 rules and the next engineering milestones.
+
+
+## Synchronization and Eb/N0 research
+
+The modem research now includes a batch known-preamble acquisition receiver
+with fractional-sample start search, audio-frequency offset search, and
+sample-clock error estimation. It also includes a reproducible 1200 bit/s
+Eb/N0 comparison against 2-FSK and uniform 4-FSK.
+
+Run the ideal symbol-synchronous baseline with:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m dx4.comparison
+pytest -q
+```
+
+See [the synchronization and Eb/N0 methodology](docs/synchronization-and-ebn0.md)
+for the measured baseline, confidence bounds, tone-span caveat, and remaining
+validation work. The current DX-4 CP4FSK control is intentionally identical to
+uniform 4-FSK; no DX-4-specific performance advantage has yet been established.
