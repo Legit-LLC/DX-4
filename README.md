@@ -99,3 +99,9 @@ maximum application payload is 50 bytes when carrying the existing 14-byte
 Android packet envelope, using a 64-symbol preamble and the current eight-row
 interleaver. The calculation includes the link CRC, convolutional-code tail
 bits, and interleaver padding; see the integration notes for the arithmetic.
+
+
+The A0 burst wrapper emits exactly one sample per configured sample-clock
+instant within the symbol intervals; its receiver-only terminal extrapolation
+is not included in the transmitted buffer. This keeps the digital burst
+duration aligned with the symbol count rather than adding an extra sample.
