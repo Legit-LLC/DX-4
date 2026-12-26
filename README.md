@@ -59,3 +59,13 @@ for the control-only measured baseline and remaining validation work. See
 definition and its current receiver/validation gaps. No performance advantage
 is claimed before a matched receiver and fair comparison exist.
 
+
+
+## One-second packet and transmission scheduling
+
+The current A0 framing assumptions and theoretical payload limits are documented
+in [the one-second packet budget](docs/packet-budget.md). The Android project
+also contains a monotonic-clock transmission timing gate that models the
+one-second burst ceiling and 30-second start interval. It is policy logic only:
+no PTT or audio transmitter is connected yet, and a future transport must
+actively stop its output when the gate reports that the burst limit is reached.
