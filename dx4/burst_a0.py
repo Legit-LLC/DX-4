@@ -49,7 +49,9 @@ def encode_burst(
     encoded = encode_link_frame(data, link_config)
     preamble = known_preamble(preamble_length)
     symbols = np.concatenate((preamble, np.asarray(encoded.symbols, dtype=np.int64)))
-    samples = modulate(symbols, waveform_config)
+    # modulate() appends one analysis guard sample for its discriminator.
+    # Do not include that sample in the transmitted burst duration.
+    samples = modulate(symbols, waveform_config)[:-1]
     return DX4A0Burst(
         samples=samples,
         preamble_symbols=preamble,
