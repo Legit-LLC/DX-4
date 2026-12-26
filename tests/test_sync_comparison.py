@@ -1,0 +1,43 @@
+import numpy as np
+import pytest
+
+from dx4.comparison import add_awgn_ebn0, run_ideal_comparison, schemes
+from dx4.modem import modulate
+from dx4.synchronization import acquire_and_demodulate
+
+
+def test_comparison_schemes_have_equal_information_rate():
+    choices = schemes()
+    assert set(choices) == {"2-FSK", "4-FSK"}
+    for _, (scheme, cfg) in choices.items():
+        assert cfg.symbol_rate * scheme.bits_per_symbol == pytest.approx(1200.0)
+
+
+def test_ebn0_noise_power_uses_bit_rate_and_sample_rate():
+    x = np.ones(48000) * 0.5
+    # With a fixed RNG, variance should be close to sigma² = P*Fs/(2*Rb*gamma).
+    gamma = 10 ** (6 / 10)
+    expected = 0.25 * 48000 / (2 * 1200 * gamma)
+    y = add_awgn_ebn0(x, 6.0, 1200.0, 48000.0, np.random.default_rng(5))
+    measured = np.var(y - x)
+    assert measured == pytest.approx(expected, rel=0.04)
+
+
+def test_ideal_comparison_returns_both_baselines():
+    rows = run_ideal_comparison((4.0,), bit_count=2400, seed=3)
+    assert {r["scheme"] for r in rows} == {"2-FSK", "4-FSK"}
+    assert all(0 <= r["ber"] <= 1 for r in rows)
+
+
+def test_preamble_acquisition_finds_frame_start_and_payload():
+    _, cfg = schemes()["2-FSK"]
+    preamble = np.tile(np.array([0, 1]), 8)
+    payload = np.array([1, 0, 1, 1, 0, 0, 1, 0])
+    tx = modulate(np.concatenate((preamble, payload)), cfg)
+    waveform = np.concatenate((np.zeros(3), tx))
+    result = acquire_and_demodulate(
+        waveform, cfg, preamble, len(payload), max_start_samples=5,
+        frequency_offsets_hz=(0.0,), clock_errors_ppm=(0.0,),
+    )
+    assert result.start_sample == 3
+    assert np.array_equal(result.symbols, payload)
