@@ -59,10 +59,9 @@ def frequency_trajectory(symbols: np.ndarray,
                          config: DX4A0Config = DX4A0Config()) -> np.ndarray:
     """Return one shaped instantaneous-frequency value per input symbol.
 
-    Edge extension avoids inventing a zero-frequency pre/postamble at the
-    beginning and end. The causal interpretation is intentionally not hidden:
-    this reference routine is an offline burst generator; a streaming version
-    must preserve FIR state across calls.
+    The five-tap FIR is causal. Repeating the first symbol supplies its
+    prehistory, avoiding an artificial zero-frequency startup. A streaming
+    implementation must preserve FIR state across calls.
     """
     s = np.asarray(symbols, dtype=np.int64)
     if s.ndim != 1:
@@ -72,9 +71,7 @@ def frequency_trajectory(symbols: np.ndarray,
     levels = np.asarray(config.tone_frequencies_hz, dtype=float)[s]
     taps = np.asarray(config.pulse_taps, dtype=float)
     taps /= np.sum(taps)
-    left = (len(taps) - 1) // 2
-    right = len(taps) - 1 - left
-    padded = np.pad(levels, (left, right), mode="edge") if levels.size else levels
+    padded = np.pad(levels, (len(taps) - 1, 0), mode="edge") if levels.size else levels
     return np.convolve(padded, taps, mode="valid")
 
 
