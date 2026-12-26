@@ -168,6 +168,16 @@ def fourary_symbols_to_bits(symbols: tuple[int, ...] | list[int]) -> list[int]:
     return [bit for symbol in symbols for bit in (symbol >> 1, symbol & 1)]
 
 
+def coded_symbol_count(input_length_bytes: int, config: LinkConfig = LinkConfig()) -> int:
+    """Return exact four-state symbol count including CRC, trellis tail and padding."""
+    if input_length_bytes < 0:
+        raise ValueError("input_length_bytes must be nonnegative")
+    information_bits = 8 * (input_length_bytes + 2)
+    coded_bits = 2 * (information_bits + 2)
+    padded_bits = config.interleaver_rows * math.ceil(coded_bits / config.interleaver_rows)
+    return padded_bits // 2
+
+
 def encode_link_frame(data: bytes, config: LinkConfig = LinkConfig()) -> EncodedLinkFrame:
     protected = append_crc(data)
     information = bytes_to_bits(protected)
