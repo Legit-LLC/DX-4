@@ -81,3 +81,14 @@ convolutional code, a rectangular block interleaver, four-state bit-pair
 mapping, and hard-decision Viterbi reconstruction. The pipeline is not yet
 connected to the A0 waveform, and its FEC/interleaver parameters remain
 experimental. No RF-channel performance is implied by its digital loopback.
+
+
+## DX4-A0 end-to-end burst loopback
+
+The new `dx4/burst_a0.py` wrapper connects the byte-level FEC/interleaver
+pipeline to the A0 modulator and offline preamble-acquisition receiver. It
+supports a complete digital encode/waveform/decode path when the receiver is
+given the original byte length. See
+[the A0 burst integration notes](docs/a0-burst-integration.md). This remains
+a simulated offline reference; it is not a streaming implementation or a
+real-radio validation.
