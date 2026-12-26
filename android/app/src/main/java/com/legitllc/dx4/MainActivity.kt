@@ -272,7 +272,7 @@ private fun LocationScreen() {
                 null
             }
         }
-        val best = candidates.maxByOrNull(Location::getTime)
+        val best = candidates.maxByOrNull { it.time }
         if (best == null) {
             coordinates = null
             fixTime = null
