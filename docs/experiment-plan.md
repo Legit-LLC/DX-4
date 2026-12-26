@@ -14,8 +14,9 @@ is a control, not a claim that the proposed nonuniform design is superior.
 2. Compare at equal information bit rate and report occupied bandwidth as well
    as sample rate.
 3. Normalize noise using a documented Eb/N0 definition for final curves.
-   The current CLI reports measured real-sample-power SNR only; do not compare
-   its numbers directly with published Eb/N0 curves.
+   The legacy `dx4-sweep` CLI reports measured real-sample-power SNR only.
+   Use `dx4-compare` for the new Eb/N0-normalized baseline; do not compare
+   legacy sample-SNR values directly with published Eb/N0 curves.
 4. Include confidence intervals or enough bits to resolve low BER values.
 5. Separate ideal symbol-synchronous results from acquisition/impairment tests.
 6. Record configuration, software revision, seed, and all channel parameters.
@@ -32,7 +33,9 @@ is a control, not a claim that the proposed nonuniform design is superior.
 
 ## Interpretation limits
 
-The present receiver assumes exact symbol boundaries and known tone frequencies.
-It is a diagnostic detector, not a complete modem. Simulation results do not
+The original symbol-synchronous detector assumes exact symbol boundaries and
+known tone frequencies. A batch preamble acquisition and clock-estimation
+receiver has since been added, but it is not yet a continuous timing/carrier
+tracking receiver. It remains a research baseline, not a complete modem. Simulation results do not
 establish performance over a particular radio's audio path or authorize RF
 transmission. Hardware and regulatory validation remain separate gates.
