@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .candidate_a0 import DX4A0Config, modulate
-from .coding import LinkConfig, decode_link_frame, encode_link_frame
+from .coding import LinkConfig, coded_symbol_count, decode_link_frame, encode_link_frame
 from .receiver_a0 import receive
 
 
@@ -73,11 +73,7 @@ def decode_burst(
     """Acquire known preamble, detect coded symbols, and reconstruct bytes."""
     if input_length_bytes < 0:
         raise ValueError("input_length_bytes must be nonnegative")
-    coded_bits = 2 * (8 * (input_length_bytes + 2) + 2)
-    interleaved_bits = link_config.interleaver_rows * (
-        (coded_bits + link_config.interleaver_rows - 1) // link_config.interleaver_rows
-    )
-    symbol_count = interleaved_bits // 2
+    symbol_count = coded_symbol_count(input_length_bytes, link_config)
     preamble = known_preamble(preamble_length)
     detected = receive(
         samples,
