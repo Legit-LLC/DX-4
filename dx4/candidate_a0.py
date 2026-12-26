@@ -121,7 +121,7 @@ def decode_frequency_observations(observations_hz: np.ndarray,
     paths: dict[tuple[int, ...], list[int]] = {}
     for first in range(4):
         initial_history = tuple([first] * memory)
-        costs[initial_history] = (obs[0] - levels[first]) ** 2
+        costs[initial_history] = (obs[0] - levels[first]) ** 2 / noise_variance_hz2
         paths[initial_history] = [first]
 
     for k in range(1, obs.size):
@@ -132,7 +132,7 @@ def decode_frequency_observations(observations_hz: np.ndarray,
                 predicted = taps[0] * levels[symbol]
                 for j in range(memory):
                     predicted += taps[j + 1] * levels[history[j]]
-                metric = prior_cost + (obs[k] - predicted) ** 2
+                metric = prior_cost + (obs[k] - predicted) ** 2 / noise_variance_hz2
                 new_history = (symbol,) + history[:max(0, memory - 1)]
                 if metric < next_costs.get(new_history, float("inf")):
                     next_costs[new_history] = metric
