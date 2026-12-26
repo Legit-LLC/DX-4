@@ -30,7 +30,6 @@ def test_complete_a0_burst_recovers_with_leading_silence_and_carrier_offset():
     link = LinkConfig()
     payload = b"DX4 integration"
     burst = encode_burst(payload, waveform, link)
-    analytic = np.fft.ifft(np.fft.fft(burst.samples) * np.r_[1, np.full((len(burst.samples)-1)//2, 2), 0, np.zeros((len(burst.samples)-1)//2)])
     # Use the receiver's analytic-signal helper to apply a clean complex offset.
     from dx4.receiver_a0 import _analytic_signal
     analytic = _analytic_signal(burst.samples, waveform.sample_rate)
