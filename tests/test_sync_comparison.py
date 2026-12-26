@@ -23,9 +23,9 @@ def test_ebn0_noise_power_uses_bit_rate_and_sample_rate():
     assert measured == pytest.approx(expected, rel=0.04)
 
 
-def test_ideal_comparison_returns_both_baselines():
+def test_ideal_comparison_returns_only_conventional_controls():
     rows = run_ideal_comparison((4.0,), bit_count=2400, seed=3)
-    assert {r["scheme"] for r in rows} == {"2-FSK", "4-FSK", "DX-4 CP4FSK"}
+    assert {r["scheme"] for r in rows} == {"2-FSK", "4-FSK"}
     assert all(0 <= r["ber"] <= 1 for r in rows)
     assert all(r["ber"] < r["ber_upper_95"] <= 1 for r in rows)
     assert all(r["symbol_rate"] * 2 == 1200 for r in rows if r["scheme"] != "2-FSK")
