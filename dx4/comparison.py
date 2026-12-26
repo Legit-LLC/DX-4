@@ -113,7 +113,7 @@ def run_synchronized_trial(
     """One acquisition-inclusive burst trial with common framing overhead."""
     choices = schemes()
     if scheme_name not in choices:
-        raise ValueError("scheme_name must be 2-FSK or 4-FSK")
+        raise ValueError("unknown FSK scheme")
     scheme, cfg = choices[scheme_name]
     rng = np.random.default_rng(seed)
     nbits = payload_bits - payload_bits % scheme.bits_per_symbol
@@ -158,3 +158,16 @@ def run_synchronized_trial(
             "errors": errors, "bits": nbits, "start_sample": result.start_sample,
             "frequency_offset_hz": result.frequency_offset_hz,
             "clock_error_ppm": result.clock_error_ppm}
+
+
+def main() -> None:
+    """Print a compact, reproducible ideal-synchronization BER table."""
+    for row in run_ideal_comparison():
+        print(
+            f"{row['scheme']:14s} Eb/N0={row['ebn0_db']:5.1f} dB "
+            f"BER={row['ber']:.6g} ({row['errors']}/{row['bits']})"
+        )
+
+
+if __name__ == "__main__":
+    main()
