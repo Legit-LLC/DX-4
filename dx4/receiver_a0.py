@@ -11,15 +11,42 @@ class DX4A0ReceiveResult:
     frequency_offset_hz: float
     preamble_mse_hz2: float
 
+def _sinusoid_guard(edge: np.ndarray, count: int, *, before: bool) -> np.ndarray:
+    """Extrapolate a locally constant-frequency edge to guard the FFT Hilbert transform."""
+    window = np.asarray(edge, dtype=float)
+    n = np.arange(window.size, dtype=float)
+    # A 2-Hz coarse grid is sufficient to initialize a local 0.1-Hz refinement.
+    coarse = np.arange(800.0, 3000.1, 2.0)
+    def fit_grid(freqs: np.ndarray):
+        angles = 2.0 * np.pi * freqs[:, None] * n[None, :] / 48_000.0
+        c = np.cos(angles) @ window
+        s = np.sin(angles) @ window
+        score = c * c + s * s
+        return freqs[int(np.argmax(score))]
+    best = fit_grid(coarse)
+    fine = np.arange(max(700.0, best - 2.0), min(3100.0, best + 2.0) + 0.05, 0.1)
+    frequency = fit_grid(fine)
+    angle = 2.0 * np.pi * frequency * n / 48_000.0
+    design = np.column_stack((np.cos(angle), np.sin(angle)))
+    coefficients, *_ = np.linalg.lstsq(design, window, rcond=None)
+    future_n = (np.arange(-count, 0, dtype=float) if before
+                else np.arange(window.size, window.size + count, dtype=float))
+    future_angle = 2.0 * np.pi * frequency * future_n / 48_000.0
+    return (coefficients[0] * np.cos(future_angle) +
+            coefficients[1] * np.sin(future_angle))
+
 def _analytic_signal(samples: np.ndarray) -> np.ndarray:
-    """FFT analytic signal with reflected guards to suppress burst-edge ringing."""
+    """FFT analytic signal with sinusoidally extrapolated guards at burst edges."""
     x = np.asarray(samples, dtype=float)
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    if x.size < 2:
+    if x.size < 8:
         return x.astype(complex)
-    guard = min(max(4 * 16, 64), x.size - 1)
-    padded = np.pad(x, (guard, guard), mode="reflect")
+    guard = min(64, x.size // 4)
+    window = min(80, x.size)
+    prefix = _sinusoid_guard(x[:window], guard, before=True)
+    suffix = _sinusoid_guard(x[-window:], guard, before=False)
+    padded = np.concatenate((prefix, x, suffix))
     spectrum = np.fft.fft(padded)
     h = np.zeros(padded.size, dtype=float)
     if padded.size % 2 == 0:
