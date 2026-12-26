@@ -5,8 +5,10 @@ import numpy as np
 
 
 def add_awgn(samples: np.ndarray, snr_db: float, rng: np.random.Generator) -> np.ndarray:
-    """Add real AWGN at a measured sample-power SNR (not Eb/N0)."""
+    """Add real AWGN at measured sample-power SNR (not Eb/N0)."""
     x = np.asarray(samples, dtype=float)
+    if not np.isfinite(snr_db):
+        raise ValueError("snr_db must be finite")
     if x.size == 0:
         return x.copy()
     signal_power = float(np.mean(x * x))
@@ -15,15 +17,23 @@ def add_awgn(samples: np.ndarray, snr_db: float, rng: np.random.Generator) -> np
 
 
 def apply_frequency_offset(samples: np.ndarray, offset_hz: float, sample_rate: float) -> np.ndarray:
-    """Apply a real passband-equivalent frequency offset to the analytic signal."""
+    """Shift a real passband waveform using its analytic representation."""
     x = np.asarray(samples, dtype=float)
-    n = np.arange(x.size)
-    analytic = x.astype(complex)
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if not np.isfinite(offset_hz) or not np.isfinite(sample_rate) or sample_rate <= 0:
+        raise ValueError("offset_hz must be finite and sample_rate positive")
+    if offset_hz == 0 or x.size == 0:
+        return x.copy()
+    # Import lazily to keep channel primitives independent at module load.
+    from .receiver_a0 import _analytic_signal
+    analytic = _analytic_signal(x, sample_rate)
+    n = np.arange(x.size, dtype=float)
     shifted = analytic * np.exp(2j * np.pi * offset_hz * n / sample_rate)
     return np.real(shifted)
 
 
 def apply_gain_and_clip(samples: np.ndarray, gain: float = 1.0, limit: float = 1.0) -> np.ndarray:
-    if gain < 0 or limit <= 0:
-        raise ValueError("gain must be nonnegative and limit positive")
+    if not np.isfinite(gain) or not np.isfinite(limit) or gain < 0 or limit <= 0:
+        raise ValueError("gain must be finite and nonnegative; limit must be finite and positive")
     return np.clip(np.asarray(samples, dtype=float) * gain, -limit, limit)
