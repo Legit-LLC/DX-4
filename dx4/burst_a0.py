@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import numpy as np
 
 from .candidate_a0 import DX4A0Config, modulate
@@ -44,10 +45,22 @@ def encode_burst(
     waveform_config: DX4A0Config = DX4A0Config(),
     link_config: LinkConfig = LinkConfig(),
     preamble_length: int = 64,
+    max_burst_seconds: float = 1.0,
 ) -> DX4A0Burst:
     """Encode bytes into one continuous-phase preamble + coded A0 waveform."""
+    if not math.isfinite(max_burst_seconds) or max_burst_seconds <= 0:
+        raise ValueError("max_burst_seconds must be finite and positive")
     encoded = encode_link_frame(data, link_config)
     preamble = known_preamble(preamble_length)
+    total_symbols = len(preamble) + len(encoded.symbols)
+    maximum_symbols = math.floor(
+        waveform_config.symbol_rate * max_burst_seconds + 1e-12
+    )
+    if total_symbols > maximum_symbols:
+        raise ValueError(
+            f"encoded burst requires {total_symbols} symbols; "
+            f"limit is {maximum_symbols} symbols"
+        )
     symbols = np.concatenate((preamble, np.asarray(encoded.symbols, dtype=np.int64)))
     # modulate() appends one analysis guard sample for its discriminator.
     # Do not include that sample in the transmitted burst duration.
