@@ -30,6 +30,8 @@ def test_ideal_comparison_returns_both_baselines():
     assert all(r["ber"] < r["ber_upper_95"] <= 1 for r in rows)
     assert all(r["symbol_rate"] * 2 == 1200 for r in rows if r["scheme"] != "2-FSK")
     assert all(r["tone_span_hz"] > 0 for r in rows)
+    ber_by_scheme = {r["scheme"]: r["ber"] for r in rows}
+    assert ber_by_scheme["4-FSK"] == ber_by_scheme["DX-4 CP4FSK"]
 
 
 def test_preamble_acquisition_finds_frame_start_and_payload():
