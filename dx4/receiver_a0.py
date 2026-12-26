@@ -11,14 +11,14 @@ class DX4A0ReceiveResult:
     frequency_offset_hz: float
     preamble_mse_hz2: float
 
-def _sinusoid_guard(edge: np.ndarray, count: int, *, before: bool) -> np.ndarray:
+def _sinusoid_guard(edge: np.ndarray, count: int, sample_rate: float, *, before: bool) -> np.ndarray:
     """Extrapolate a locally constant-frequency edge to guard the FFT Hilbert transform."""
     window = np.asarray(edge, dtype=float)
     n = np.arange(window.size, dtype=float)
     # A 2-Hz coarse grid is sufficient to initialize a local 0.1-Hz refinement.
     coarse = np.arange(800.0, 3000.1, 2.0)
     def fit_grid(freqs: np.ndarray):
-        angles = 2.0 * np.pi * freqs[:, None] * n[None, :] / 48_000.0
+        angles = 2.0 * np.pi * freqs[:, None] * n[None, :] / sample_rate
         c = np.cos(angles) @ window
         s = np.sin(angles) @ window
         score = c * c + s * s
@@ -35,7 +35,7 @@ def _sinusoid_guard(edge: np.ndarray, count: int, *, before: bool) -> np.ndarray
     return (coefficients[0] * np.cos(future_angle) +
             coefficients[1] * np.sin(future_angle))
 
-def _analytic_signal(samples: np.ndarray) -> np.ndarray:
+def _analytic_signal(samples: np.ndarray, sample_rate: float = 48_000.0) -> np.ndarray:
     """FFT analytic signal with sinusoidally extrapolated guards at burst edges."""
     x = np.asarray(samples, dtype=float)
     if x.ndim != 1:
@@ -44,8 +44,8 @@ def _analytic_signal(samples: np.ndarray) -> np.ndarray:
         return x.astype(complex)
     guard = min(64, x.size // 4)
     window = min(80, x.size)
-    prefix = _sinusoid_guard(x[:window], guard, before=True)
-    suffix = _sinusoid_guard(x[-window:], guard, before=False)
+    prefix = _sinusoid_guard(x[:window], guard, sample_rate, before=True)
+    suffix = _sinusoid_guard(x[-window:], guard, sample_rate, before=False)
     padded = np.concatenate((prefix, x, suffix))
     spectrum = np.fft.fft(padded)
     h = np.zeros(padded.size, dtype=float)
@@ -70,7 +70,7 @@ def discriminator_observations(samples: np.ndarray, config: DX4A0Config,
     needed = start_sample + symbol_count * sps
     if needed >= x.size:
         raise ValueError("not enough samples for requested symbols")
-    analytic = _analytic_signal(x)
+    analytic = _analytic_signal(x, config.sample_rate)
     phase_step = np.angle(analytic[1:] * np.conj(analytic[:-1]))
     inst_hz = phase_step * config.sample_rate / (2.0 * np.pi)
     blocks = inst_hz[start_sample:needed].reshape(symbol_count, sps)
