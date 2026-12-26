@@ -1,9 +1,10 @@
 """Burst acquisition and open-loop timing/frequency estimation for FSK.
 
-The receiver searches a known preamble over integer sample phase, a bounded
-sample-clock error grid, and a bounded audio-frequency-offset grid. It then
-uses the acquired timing trajectory for payload decisions. This is a
-reproducible batch acquisition baseline, not yet a continuously tracking PLL.
+The receiver searches a known preamble over fractional sample phase, a bounded
+sample-clock error grid, and a bounded audio-frequency-offset grid. Vectorized
+noncoherent tone correlations score each hypothesis; the recovered clock
+trajectory is then used for payload decisions. This is batch burst acquisition
+and clock recovery, not yet a continuously tracking PLL.
 """
 from __future__ import annotations
 
