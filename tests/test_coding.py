@@ -3,7 +3,7 @@ import random
 import pytest
 
 from dx4.coding import (
-    LinkConfig, append_crc, bits_to_4ary_symbols, bits_to_bytes,
+    LinkConfig, append_crc, bits_to_4ary_symbols, bits_to_bytes, coded_symbol_count,
     bytes_to_bits, convolutional_decode_hard, convolutional_encode,
     decode_link_frame, deinterleave, encode_link_frame, fourary_symbols_to_bits,
     interleave, verify_and_strip_crc,
@@ -69,3 +69,9 @@ def test_invalid_symbol_rejected():
 def test_interleaver_rows_must_preserve_symbol_pairing():
     with pytest.raises(ValueError, match="even"):
         LinkConfig(interleaver_rows=3)
+
+
+
+def test_exact_symbol_count_includes_tail_and_interleaver_padding():
+    assert coded_symbol_count(64, LinkConfig(interleaver_rows=8)) == 532
+    assert coded_symbol_count(65, LinkConfig(interleaver_rows=8)) == 540
