@@ -35,3 +35,29 @@ without prior knowledge.
   claimed.
 
 Run `pytest -q` for digital loopback tests.
+
+
+## Actual one-second capacity with this implementation
+
+With 600 symbols/s, a 64-symbol preamble leaves 536 four-state symbols.
+For N input bytes, the current encoder produces
+`16*N + 36` coded bits before interleaver padding. The eight-row
+interleaver rounds that to a multiple of eight bits, then four-state mapping
+uses two bits per symbol.
+
+If the input is the complete Android packet envelope, its current fixed
+overhead is 14 bytes (sync, header, packet CRC). The link layer adds another
+two CRC bytes. Under these exact assumptions, the largest application payload
+that fits is **50 bytes**:
+- 50 application bytes + 14 packet-envelope bytes = 64 input bytes.
+- Link encoder: 16*64 + 36 = 1060 coded bits.
+- Interleaver pads to 1064 bits = 532 four-state symbols.
+- 532 data symbols + 64 preamble symbols = 596 symbols = 0.9933 seconds.
+- 51 application bytes requires 540 data symbols; with preamble that is
+  604 symbols, exceeding the 600-symbol burst budget.
+
+This is a calculated capacity for the current implementation, not measured
+goodput. It supersedes the earlier idealized 1/2-rate budget figure when
+evaluating this actual encoder because it includes trellis termination and
+interleaver padding. It still excludes any additional burst-level length
+field, sync field, or other framing not yet implemented.
