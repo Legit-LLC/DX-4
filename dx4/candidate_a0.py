@@ -1,25 +1,14 @@
-"""DX-4-A0: exploratory GMRS-audio-shaped continuous-phase waveform.
-
-This is a research candidate, not a validated or deployable modem. It uses a
-nonuniform four-state frequency alphabet and a finite-memory symbol-domain
-frequency shaper. The resulting instantaneous-frequency trajectory depends on
-neighboring symbols, unlike memoryless uniform 4-FSK. A matching sequence
-detector and channel optimization are still required.
-"""
+"""DX-4-A0 exploratory GMRS-audio-shaped continuous-phase waveform."""
 from __future__ import annotations
-
 from dataclasses import dataclass
 import numpy as np
-
 
 @dataclass(frozen=True)
 class DX4A0Config:
     sample_rate: float = 48_000.0
     symbol_rate: float = 600.0
     center_hz: float = 1_900.0
-    # Deliberately nonuniform spacings: 520, 480, and 560 Hz.
     frequency_offsets_hz: tuple[float, ...] = (-780.0, -260.0, 220.0, 780.0)
-    # Symmetric, finite-memory frequency pulse; normalized to unity DC gain.
     pulse_taps: tuple[float, ...] = (1.0, 2.0, 3.0, 2.0, 1.0)
     amplitude: float = 0.8
 
@@ -35,10 +24,8 @@ class DX4A0Config:
             raise ValueError("frequency offsets must be strictly increasing")
         if len(set(self.frequency_offsets_hz)) != 4:
             raise ValueError("frequency offsets must be unique")
-        if not self.pulse_taps or any(t < 0 for t in self.pulse_taps):
-            raise ValueError("pulse_taps must be nonempty and nonnegative")
-        if sum(self.pulse_taps) <= 0:
-            raise ValueError("pulse_taps must have positive sum")
+        if not self.pulse_taps or any(t < 0 for t in self.pulse_taps) or sum(self.pulse_taps) <= 0:
+            raise ValueError("pulse_taps must be nonempty, nonnegative, and have positive sum")
         low = self.center_hz + min(self.frequency_offsets_hz)
         high = self.center_hz + max(self.frequency_offsets_hz)
         if low <= 0 or high >= min(self.sample_rate / 2, 3_125.0):
@@ -54,15 +41,9 @@ class DX4A0Config:
     def tone_frequencies_hz(self) -> tuple[float, ...]:
         return tuple(self.center_hz + x for x in self.frequency_offsets_hz)
 
-
 def frequency_trajectory(symbols: np.ndarray,
                          config: DX4A0Config = DX4A0Config()) -> np.ndarray:
-    """Return one shaped instantaneous-frequency value per input symbol.
-
-    The five-tap FIR is causal. Repeating the first symbol supplies its
-    prehistory, avoiding an artificial zero-frequency startup. A streaming
-    implementation must preserve FIR state across calls.
-    """
+    """Return one shaped instantaneous-frequency value per input symbol."""
     s = np.asarray(symbols, dtype=np.int64)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
@@ -74,32 +55,30 @@ def frequency_trajectory(symbols: np.ndarray,
     padded = np.pad(levels, (len(taps) - 1, 0), mode="edge") if levels.size else levels
     return np.convolve(padded, taps, mode="valid")
 
-
 def modulate(symbols: np.ndarray,
              config: DX4A0Config = DX4A0Config()) -> np.ndarray:
-    """Generate a real, constant-envelope, phase-continuous DX4-A0 burst."""
+    """Generate real, constant-envelope, phase-continuous DX4-A0 samples."""
     shaped = frequency_trajectory(symbols, config)
     if shaped.size == 0:
         return np.empty(0, dtype=float)
     sps = config.samples_per_symbol
     instantaneous_hz = np.repeat(shaped, sps)
-    phase_increments = 2.0 * np.pi * instantaneous_hz / config.sample_rate
-    phase = np.empty(phase_increments.size, dtype=float)
+    increments = 2.0 * np.pi * instantaneous_hz / config.sample_rate
+    phase = np.empty(increments.size, dtype=float)
     phase[0] = 0.0
     if phase.size > 1:
-        phase[1:] = np.cumsum(phase_increments[:-1])
+        phase[1:] = np.cumsum(increments[:-1])
     return config.amplitude * np.cos(phase)
 
+def decode_frequency_observations(
+    observations_hz: np.ndarray, config: DX4A0Config = DX4A0Config(),
+    noise_variance_hz2: float = 1.0, *,
+    initial_history: tuple[int, ...] | None = None,
+) -> np.ndarray:
+    """Viterbi-detect discriminator observations with optional prior FIR state.
 
-def decode_frequency_observations(observations_hz: np.ndarray,
-                                  config: DX4A0Config = DX4A0Config(),
-                                  noise_variance_hz2: float = 1.0) -> np.ndarray:
-    """Viterbi-detect symbols from per-symbol frequency estimates.
-
-    The trellis explicitly models the finite memory of the frequency pulse.
-    This is a research detector for discriminator observations, not yet a
-    complete passband receiver: timing, phase/frequency acquisition, and the
-    observation-noise model must be supplied by the surrounding receiver.
+    initial_history is ordered newest first. When omitted, edge extension is
+    assumed at the beginning of a complete burst.
     """
     obs = np.asarray(observations_hz, dtype=float)
     if obs.ndim != 1:
@@ -108,36 +87,36 @@ def decode_frequency_observations(observations_hz: np.ndarray,
         raise ValueError("noise_variance_hz2 must be positive")
     if obs.size == 0:
         return np.empty(0, dtype=np.int64)
-
     levels = np.asarray(config.tone_frequencies_hz, dtype=float)
     taps = np.asarray(config.pulse_taps, dtype=float)
     taps = taps / np.sum(taps)
     memory = len(taps) - 1
-
-    # Each trellis state stores the most recent memory symbol indices.
-    # At burst start, edge extension is represented by repeating the first
-    # symbol in its initial history.
+    if initial_history is not None and len(initial_history) != memory:
+        raise ValueError("initial_history length must equal frequency-pulse memory")
+    if initial_history is not None and any(v < 0 or v > 3 for v in initial_history):
+        raise ValueError("initial_history symbols must be in [0, 3]")
     costs: dict[tuple[int, ...], float] = {}
     paths: dict[tuple[int, ...], list[int]] = {}
     for first in range(4):
-        initial_history = tuple([first] * memory)
-        costs[initial_history] = (obs[0] - levels[first]) ** 2 / noise_variance_hz2
-        paths[initial_history] = [first]
-
+        history = tuple(initial_history) if initial_history is not None else tuple([first] * memory)
+        predicted = taps[0] * levels[first]
+        for j in range(memory):
+            predicted += taps[j + 1] * levels[history[j]]
+        state = (first,) + history[:max(0, memory - 1)]
+        metric = (obs[0] - predicted) ** 2 / noise_variance_hz2
+        if metric < costs.get(state, float("inf")):
+            costs[state], paths[state] = metric, [first]
     for k in range(1, obs.size):
         next_costs: dict[tuple[int, ...], float] = {}
         next_paths: dict[tuple[int, ...], list[int]] = {}
-        for history, prior_cost in costs.items():
+        for history, prior in costs.items():
             for symbol in range(4):
                 predicted = taps[0] * levels[symbol]
                 for j in range(memory):
                     predicted += taps[j + 1] * levels[history[j]]
-                metric = prior_cost + (obs[k] - predicted) ** 2 / noise_variance_hz2
-                new_history = (symbol,) + history[:max(0, memory - 1)]
-                if metric < next_costs.get(new_history, float("inf")):
-                    next_costs[new_history] = metric
-                    next_paths[new_history] = paths[history] + [symbol]
+                metric = prior + (obs[k] - predicted) ** 2 / noise_variance_hz2
+                state = (symbol,) + history[:max(0, memory - 1)]
+                if metric < next_costs.get(state, float("inf")):
+                    next_costs[state], next_paths[state] = metric, paths[history] + [symbol]
         costs, paths = next_costs, next_paths
-
-    best_state = min(costs, key=costs.get)
-    return np.asarray(paths[best_state], dtype=np.int64)
+    return np.asarray(paths[min(costs, key=costs.get)], dtype=np.int64)
