@@ -16,7 +16,7 @@ data class Dx4Packet(
     val destination: Int,
     val sequence: Int,
     val payload: ByteArray,
-    val version: Int = CURRENT_VERSION
+    val version: Int = PacketCodec.CURRENT_VERSION
 ) {
     init {
         require(type in 0..255) { "type must fit in one byte" }
@@ -24,7 +24,7 @@ data class Dx4Packet(
         require(destination in 0..65535) { "destination must fit in two bytes" }
         require(sequence in 0..65535) { "sequence must fit in two bytes" }
         require(version in 0..255) { "version must fit in one byte" }
-        require(payload.size <= MAX_PAYLOAD) { "payload exceeds $MAX_PAYLOAD bytes" }
+        require(payload.size <= PacketCodec.MAX_PAYLOAD) { "payload exceeds ${PacketCodec.MAX_PAYLOAD} bytes" }
     }
 
     override fun equals(other: Any?): Boolean =
