@@ -48,3 +48,12 @@ def test_dx4_a0_viterbi_detector_models_frequency_pulse_memory():
     observations = frequency_trajectory(symbols, cfg)
     decoded = decode_frequency_observations(observations, cfg)
     assert np.array_equal(decoded, symbols)
+
+
+def test_dx4_a0_viterbi_detector_recovers_low_noise_frequency_observations():
+    cfg = DX4A0Config()
+    symbols = np.random.default_rng(9).integers(0, 4, size=300)
+    clean = frequency_trajectory(symbols, cfg)
+    noisy = clean + np.random.default_rng(10).normal(0.0, 8.0, size=clean.size)
+    decoded = decode_frequency_observations(noisy, cfg, noise_variance_hz2=64.0)
+    assert np.array_equal(decoded, symbols)
