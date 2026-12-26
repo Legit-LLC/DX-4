@@ -188,9 +188,10 @@ def decode_link_frame(
     if len(symbols) * 2 < expected_coded:
         raise ValueError("not enough symbols for declared frame length")
     bits = fourary_symbols_to_bits(symbols)
-    bits = bits[:expected_coded]
-    shuffled = bits
-    coded = deinterleave(shuffled, config.interleaver_rows, expected_coded)
+    padded_length = config.interleaver_rows * math.ceil(expected_coded / config.interleaver_rows)
+    if len(bits) != padded_length:
+        raise ValueError("symbol count does not match interleaver dimensions")
+    coded = deinterleave(bits, config.interleaver_rows, expected_coded)
     information = convolutional_decode_hard(coded)
     protected = bits_to_bytes(information)
     if len(protected) != input_length_bytes + 2:
