@@ -1,0 +1,44 @@
+# A0 passband channel sweep
+
+`dx4/experiments_a0.py` runs repeatable end-to-end trials through the
+real-valued A0 waveform, channel impairment helpers, burst acquisition,
+Viterbi detection, FEC and CRC validation.
+
+Example:
+
+```python
+from dx4.experiments_a0 import run_a0_snr_sweep
+
+results = run_a0_snr_sweep(
+    b"DX4 experiment",
+    (-2.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0),
+    trials_per_point=100,
+    seed=2026,
+    carrier_offset_hz=24.0,
+)
+for point in results:
+    print(point.snr_db, point.packet_error_rate, point.failure_rate)
+```
+
+## Metric definitions and present limitations
+
+- SNR is measured as average real passband sample power divided by added
+  real AWGN power. It is **not Eb/N0**.
+- Packet error rate counts either a decoder/acquisition exception or a
+  recovered payload that differs from the transmitted payload.
+- Failure rate counts exceptions separately, distinguishing acquisition or
+  decode failure from a silent wrong-payload result.
+- A fixed RNG seed makes a run reproducible. The same transmitted burst is
+  used at every SNR point; noise realizations advance through one seeded RNG.
+- Optional carrier offset, leading silence, gain and hard clipping are
+  applied before AWGN. The receiver searches carrier offsets in 4-Hz steps
+  over ±80 Hz and supports integer-sample start acquisition.
+- The receiver's `noise_variance_hz2` is a discriminator-domain Viterbi
+  metric parameter. It is not estimated from the passband AWGN and is not
+  interchangeable with the sample-domain SNR setting.
+
+This harness is an initial baseline, not a calibrated sensitivity result.
+It does not yet implement fractional timing error, sample-clock drift,
+multipath/fading, AGC dynamics, acoustic transducer response, or statistical
+confidence intervals. Do not compare these SNR values directly with Eb/N0
+curves from other modem designs.
