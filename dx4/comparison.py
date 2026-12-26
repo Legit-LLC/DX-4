@@ -106,7 +106,9 @@ def run_ideal_comparison(
             ) / denom
             rows.append({"scheme": name, "ebn0_db": float(ebn0),
                          "ber": estimate, "ber_upper_95": center + half,
-                         "errors": error_count, "bits": usable, "bit_rate": 1200})
+                         "errors": error_count, "bits": usable, "bit_rate": 1200,
+                         "symbol_rate": cfg.symbol_rate,
+                         "tone_span_hz": max(cfg.tones_hz) - min(cfg.tones_hz)})
     return rows
 
 
@@ -179,6 +181,7 @@ def main() -> None:
         print(
             f"{row['scheme']:14s} Eb/N0={row['ebn0_db']:5.1f} dB "
             f"BER={row['ber']:.6g} upper95={row['ber_upper_95']:.6g} "
+            f"Rs={row['symbol_rate']:.0f}/s span={row['tone_span_hz']:.0f}Hz "
             f"({row['errors']}/{row['bits']})"
         )
 
