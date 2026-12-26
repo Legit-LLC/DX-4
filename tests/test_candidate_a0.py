@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from dx4.candidate_a0 import DX4A0Config, frequency_trajectory, modulate as dx4a0_modulate
+from dx4.candidate_a0 import (DX4A0Config, decode_frequency_observations, frequency_trajectory, modulate as dx4a0_modulate)
 from dx4.comparison import schemes
 from dx4.modem import modulate as fsk_modulate
 
@@ -40,3 +40,11 @@ def test_dx4_a0_audio_frequency_ceiling_and_phase_continuity():
     waveform = dx4a0_modulate(symbols, cfg)
     assert np.max(np.abs(waveform)) == pytest.approx(cfg.amplitude)
     assert np.max(np.abs(np.diff(waveform))) < 0.5
+
+
+def test_dx4_a0_viterbi_detector_models_frequency_pulse_memory():
+    cfg = DX4A0Config()
+    symbols = np.array([0, 3, 0, 2, 1, 3, 1, 0, 2, 3, 2, 1, 0, 1])
+    observations = frequency_trajectory(symbols, cfg)
+    decoded = decode_frequency_observations(observations, cfg)
+    assert np.array_equal(decoded, symbols)
