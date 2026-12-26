@@ -1,11 +1,14 @@
 # DX-4 experimental plan
 
-## Candidate under test
+## Candidate status
 
-The first candidate is continuous-phase four-state FSK (CP4FSK). Tone offsets are
-configurable so uniform and deliberately nonuniform alphabets can be compared.
-The initial default is a symmetric, uniformly spaced four-tone alphabet. This
-is a control, not a claim that the proposed nonuniform design is superior.
+The initial implementation mistakenly labelled a uniform 4-FSK duplicate as a
+DX-4 candidate. That label has been removed. Conventional 2-FSK and uniform
+4-FSK are benchmark controls only. The first distinct research waveform is
+DX4-A0, documented in docs/dx4-waveform-design.md. It uses nonuniform frequency
+states and finite-memory frequency shaping, and does not yet have a matched
+receiver or a performance result. It is therefore not included in this
+control-only Eb/N0 comparison.
 
 ## Fair-comparison rules
 
@@ -60,13 +63,9 @@ spacing). Tone span and symbol rate are reported; occupied bandwidth is not
 yet measured, and the comparison is not silently presented as equal-bandwidth. Ideal symbol-synchronous curves are kept separate from burst
 acquisition trials.
 
-**Important interpretation:** the present DX-4 CP4FSK prototype has the same
-uniform four-tone alphabet as the conventional 4-FSK control. Its separately
-labelled row is intentionally an identical control today. It cannot show an
-algorithmic advantage until DX-4 specifies a genuinely different tone-spacing
-or frequency-pulse design. The next experiment must optimize that design
-against the uniform 4-FSK control, with equal bit rate, equal preamble and
-packet overhead, and both equal-`Eb/N0` and equal-bandwidth views.
+**Important interpretation:** this table contains controls only. DX4-A0 is a
+separate exploratory waveform and is not yet included because its matching
+sequence detector is not implemented. No DX-4 performance advantage is claimed.
 
 Run `python -m dx4.comparison` for the ideal synchronized curve table.
 
@@ -91,8 +90,6 @@ comparison. Occupied bandwidth has not yet been measured with a specified
 spectral mask/measurement method, so tone span must not be presented as
 occupied bandwidth.
 
-The current DX-4 row is bit-for-bit identical to uniform 4-FSK. It shows no
-DX-4-specific advantage. The next decisive work is (1) validate the acquisition
-receiver under offset and clock error, (2) measure occupied bandwidth, and
-(3) optimize a genuinely nonuniform/pulse-shaped DX-4 candidate under both
-equal-Eb/N0 and equal-bandwidth constraints.
+These results apply only to the conventional benchmark controls. DX4-A0 requires
+a sequence detector that accounts for its frequency-pulse memory before a fair
+BER/PER comparison can be made. Occupied bandwidth also remains unmeasured.
