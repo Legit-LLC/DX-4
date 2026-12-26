@@ -72,7 +72,8 @@ def acquire_and_demodulate(
     hypotheses are scored only on the known preamble; payload bits are not
     used to tune timing or frequency estimates.
     """
-    x = np.asarray(samples, dtype=float)
+    real_samples = np.asarray(samples, dtype=float)
+    x = _analytic_signal(real_samples)
     known = np.asarray(preamble, dtype=np.int64)
     if x.ndim != 1 or known.ndim != 1 or known.size < 8:
         raise ValueError("samples and a preamble of at least 8 symbols are required")
@@ -115,7 +116,7 @@ def acquire_and_demodulate(
     if best is None:
         raise ValueError("waveform is too short for preamble and payload")
     score, start, offset, ppm = best
-    actual_sps = sps * (1.0 + ppm * 1e-6)
+    actual_sps = sps / (1.0 + ppm * 1e-6)
     decisions = np.empty(payload_symbols, dtype=np.int64)
     for j in range(payload_symbols):
         i = known.size + j
