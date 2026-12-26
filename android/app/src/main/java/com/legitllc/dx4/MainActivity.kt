@@ -28,7 +28,7 @@ import java.text.DateFormat
 import java.util.Date
 
 private enum class Screen(val label: String) {
-    HOME("Home"), MESSAGES("Messages"), RADIO("Radio"), SETTINGS("Settings")
+    HOME("Home"), MESSAGES("Messages"), LOCATION("GPS"), RADIO("Radio"), SETTINGS("Settings")
 }
 
 private data class Message(val body: String, val direction: String = "Draft")
