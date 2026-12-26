@@ -75,7 +75,7 @@ def acquire_and_demodulate(
 
     for start in range(max_start + 1):
         for ppm in clock_errors_ppm:
-            actual_sps = sps * (1.0 + ppm * 1e-6)
+            actual_sps = sps / (1.0 + ppm * 1e-6)
             required = start + (known.size + payload_symbols) * actual_sps
             if required >= len(x):
                 continue
@@ -91,8 +91,11 @@ def acquire_and_demodulate(
                         break
                     block = np.interp(pos, np.arange(len(x)), x)
                     energies = _tone_scores(block, tones, config.sample_rate, offset)
-                    denom = float(np.dot(block, block)) + 1e-15
-                    score += float(energies[expected] / denom)
+                    # Keep the score on a fixed full-symbol scale. Dividing
+                    # by measured block energy makes a partly silent symbol
+                    # look deceptively good during frame-start search.
+                    score += float(energies[expected] /
+                                   (config.samples_per_symbol ** 2))
                 if valid and (best is None or score > best[0]):
                     best = (score, start, float(offset), float(ppm))
 
