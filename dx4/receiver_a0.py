@@ -33,7 +33,7 @@ def discriminator_observations(samples: np.ndarray, config: DX4A0Config,
         raise ValueError("start_sample and symbol_count must be nonnegative")
     sps = config.samples_per_symbol
     needed = start_sample + symbol_count * sps
-    if needed + 1 > x.size:
+    if needed >= x.size:
         raise ValueError("not enough samples for requested symbols")
     analytic = _analytic_signal(x)
     phase_step = np.angle(analytic[1:] * np.conj(analytic[:-1]))
@@ -65,8 +65,21 @@ def receive(samples: np.ndarray, preamble: np.ndarray, payload_symbols: int,
     if x.size < total * sps + 1:
         raise ValueError("waveform is too short for preamble and payload")
     expected = frequency_trajectory(known, config)
+    # Detect the leading burst edge from the raw envelope first. Searching
+    # from sample zero lets FFT-Hilbert edge transients masquerade as a better
+    # preamble alignment. The local refinement accommodates small onset error.
+    peak = float(np.max(np.abs(x)))
+    if peak <= 1e-12:
+        raise ValueError("input contains no detectable signal")
+    active = np.flatnonzero(np.abs(x) >= max(peak * 0.05, 1e-9))
+    if active.size == 0:
+        raise ValueError("input contains no detectable burst onset")
+    onset = int(active[0])
+    radius = min(max_start_samples, 3)
+    first_start = max(0, onset - radius)
+    last_start = min(onset + radius, x.size - total * sps - 1)
     best = None
-    for start in range(min(max_start_samples, x.size - total * sps - 1) + 1):
+    for start in range(first_start, last_start + 1):
         observed = discriminator_observations(x, config, start, total)
         preamble_obs = observed[:known.size]
         for offset in frequency_offsets_hz:
