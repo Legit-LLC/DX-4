@@ -11,6 +11,9 @@ def test_complete_a0_burst_round_trip(payload):
     waveform = DX4A0Config()
     link = LinkConfig(interleaver_rows=8)
     burst = encode_burst(payload, waveform, link)
+    expected_symbols = burst.preamble_symbols.size + burst.payload_symbol_count
+    assert burst.samples.size == expected_symbols * waveform.samples_per_symbol
+    assert burst.samples.size / waveform.sample_rate <= 1.0
     decoded = decode_burst(
         burst.samples,
         len(payload),
