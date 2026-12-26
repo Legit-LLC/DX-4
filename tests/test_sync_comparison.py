@@ -8,7 +8,7 @@ from dx4.synchronization import acquire_and_demodulate
 
 def test_comparison_schemes_have_equal_information_rate():
     choices = schemes()
-    assert set(choices) == {"2-FSK", "4-FSK"}
+    assert set(choices) == {"2-FSK", "4-FSK", "DX-4 CP4FSK"}
     for _, (scheme, cfg) in choices.items():
         assert cfg.symbol_rate * scheme.bits_per_symbol == pytest.approx(1200.0)
 
@@ -25,7 +25,7 @@ def test_ebn0_noise_power_uses_bit_rate_and_sample_rate():
 
 def test_ideal_comparison_returns_both_baselines():
     rows = run_ideal_comparison((4.0,), bit_count=2400, seed=3)
-    assert {r["scheme"] for r in rows} == {"2-FSK", "4-FSK"}
+    assert {r["scheme"] for r in rows} == {"2-FSK", "4-FSK", "DX-4 CP4FSK"}
     assert all(0 <= r["ber"] <= 1 for r in rows)
 
 
