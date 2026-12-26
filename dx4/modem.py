@@ -14,7 +14,8 @@ import numpy as np
 class FSKConfig:
     sample_rate: float = 48_000.0
     symbol_rate: float = 1_200.0
-    tones_hz: tuple[float, ...] = (-1_800.0, -600.0, 600.0, 1_800.0)
+    # Positive audio frequencies avoid the +/- ambiguity of real cosines.
+    tones_hz: tuple[float, ...] = (900.0, 1_500.0, 2_100.0, 2_700.0)
     amplitude: float = 0.8
 
     def __post_init__(self) -> None:
@@ -25,8 +26,8 @@ class FSKConfig:
             raise ValueError("sample_rate / symbol_rate must be an integer >= 4")
         if len(self.tones_hz) < 2 or len(set(self.tones_hz)) != len(self.tones_hz):
             raise ValueError("tones_hz must contain at least two unique frequencies")
-        if max(abs(x) for x in self.tones_hz) >= self.sample_rate / 2:
-            raise ValueError("tone offsets must lie below Nyquist")
+        if min(self.tones_hz) <= 0 or max(self.tones_hz) >= self.sample_rate / 2:
+            raise ValueError("audio tone frequencies must lie between 0 and Nyquist")
         if not 0 < self.amplitude <= 1:
             raise ValueError("amplitude must be in (0, 1]")
 
@@ -40,7 +41,7 @@ class FSKConfig:
 
 
 def modulate(symbols: np.ndarray, config: FSKConfig) -> np.ndarray:
-    """Generate real, continuous-phase FSK samples from integer tone indices."""
+    """Generate real, continuous-phase audio FSK samples from tone indices."""
     symbols = np.asarray(symbols, dtype=np.int64)
     if symbols.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
@@ -61,9 +62,9 @@ def modulate(symbols: np.ndarray, config: FSKConfig) -> np.ndarray:
 def demodulate(samples: np.ndarray, config: FSKConfig) -> np.ndarray:
     """Symbol-synchronous noncoherent correlator; returns detected tone indices.
 
-    Timing acquisition, carrier-offset tracking, and equalization are not yet
-    implemented. Each symbol is scored against every configured tone using
-    complex correlation magnitude squared, which is phase-insensitive.
+    Timing acquisition, carrier/audio offset tracking, and sample-clock
+    tracking are not implemented. Each symbol is scored against every
+    configured audio tone using complex correlation magnitude squared.
     """
     x = np.asarray(samples, dtype=float)
     if x.ndim != 1 or len(x) % config.samples_per_symbol:
