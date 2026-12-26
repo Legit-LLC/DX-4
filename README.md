@@ -58,3 +58,4 @@ for the control-only measured baseline and remaining validation work. See
 [the DX-4 waveform design](docs/dx4-waveform-design.md) for the candidate A0
 definition and its current receiver/validation gaps. No performance advantage
 is claimed before a matched receiver and fair comparison exist.
+
