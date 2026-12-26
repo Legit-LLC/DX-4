@@ -64,10 +64,9 @@ def modulate(symbols: np.ndarray,
     sps = config.samples_per_symbol
     instantaneous_hz = np.repeat(shaped, sps)
     increments = 2.0 * np.pi * instantaneous_hz / config.sample_rate
-    phase = np.empty(increments.size, dtype=float)
-    phase[0] = 0.0
-    if phase.size > 1:
-        phase[1:] = np.cumsum(increments[:-1])
+    # Emit one trailing sample so the discriminator can measure the final
+    # sample-to-sample phase increment of the last symbol interval.
+    phase = np.concatenate(([0.0], np.cumsum(increments)))
     return config.amplitude * np.cos(phase)
 
 def decode_frequency_observations(
