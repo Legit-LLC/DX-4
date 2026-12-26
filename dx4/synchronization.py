@@ -35,6 +35,19 @@ def _sample_symbol(x: np.ndarray, start: float, sps: float, count: int,
     return np.interp(positions, np.arange(len(x)), x)
 
 
+def _analytic_signal(samples: np.ndarray) -> np.ndarray:
+    """FFT-based analytic representation of a real passband burst."""
+    spectrum = np.fft.fft(samples)
+    multiplier = np.zeros(len(spectrum), dtype=float)
+    if len(spectrum) % 2 == 0:
+        multiplier[0] = multiplier[len(spectrum) // 2] = 1.0
+        multiplier[1:len(spectrum) // 2] = 2.0
+    else:
+        multiplier[0] = 1.0
+        multiplier[1:(len(spectrum) + 1) // 2] = 2.0
+    return np.fft.ifft(spectrum * multiplier)
+
+
 def _tone_scores(block: np.ndarray, tones: np.ndarray, fs: float,
                  frequency_offset_hz: float) -> np.ndarray:
     n = np.arange(len(block), dtype=float)
