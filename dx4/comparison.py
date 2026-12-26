@@ -1,4 +1,4 @@
-"""Fair equal-information-rate Eb/N0 experiments for binary and quaternary FSK."""
+"""Fair equal-information-rate Eb/N0 controls for conventional 2-FSK and 4-FSK."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,7 +17,7 @@ class Scheme:
 
 
 def schemes(bit_rate: float = 1200.0, sample_rate: float = 48000.0) -> dict[str, tuple[Scheme, FSKConfig]]:
-    """Return 2-FSK and orthogonal uniform 4-FSK at the same bit rate.
+    """Return conventional 2-FSK and uniform 4-FSK controls at the same bit rate.
 
     Both use the same nominal occupied audio span convention only as a
     reported outcome; bandwidth is not artificially forced equal. Tone
@@ -35,13 +35,6 @@ def schemes(bit_rate: float = 1200.0, sample_rate: float = 48000.0) -> dict[str,
         cfg = FSKConfig(sample_rate=sample_rate, symbol_rate=symbol_rate,
                         tones_hz=tones)
         result[name] = (Scheme(name, tones, bps), cfg)
-    # The current DX-4 CP4FSK prototype uses this same uniform four-tone
-    # alphabet. Keep it as a separately named row to make the present lack
-    # of a distinct waveform advantage explicit rather than imply one.
-    base_cfg = result["4-FSK"][1]
-    result["DX-4 CP4FSK"] = (
-        Scheme("DX-4 CP4FSK", base_cfg.tones_hz, 2), base_cfg
-    )
     return result
 
 
