@@ -43,3 +43,9 @@ def test_invalid_fec_rate_rejected():
 def test_transmit_fraction_is_burst_duration_over_minimum_interval():
     cfg = PacketBudgetConfig()
     assert cfg.maximum_average_transmit_fraction == pytest.approx(1 / 30)
+
+
+def test_fixed_overhead_that_cannot_fit_is_rejected():
+    cfg = PacketBudgetConfig(preamble_symbols=600)
+    with pytest.raises(ValueError, match="do not fit"):
+        calculate_packet_budget(cfg)
