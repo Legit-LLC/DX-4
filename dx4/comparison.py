@@ -81,7 +81,7 @@ def run_ideal_comparison(
         tx = modulate(symbols, cfg)
         for ebn0 in ebn0_points:
             rx = add_awgn_ebn0(tx, ebn0, 1200.0, cfg.sample_rate,
-                               np.random.default_rng(seed + int(ebn0 * 100) + scheme.bits_per_symbol))
+                               np.random.default_rng(seed + int(ebn0 * 100)))
             # Use the analytic passband representation so negative-frequency
             # image leakage does not bias short-symbol real-tone correlations.
             rx = _analytic_signal(rx)
