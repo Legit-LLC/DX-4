@@ -92,3 +92,55 @@ def modulate(symbols: np.ndarray,
     if phase.size > 1:
         phase[1:] = np.cumsum(phase_increments[:-1])
     return config.amplitude * np.cos(phase)
+
+
+def decode_frequency_observations(observations_hz: np.ndarray,
+                                  config: DX4A0Config = DX4A0Config(),
+                                  noise_variance_hz2: float = 1.0) -> np.ndarray:
+    """Viterbi-detect symbols from per-symbol frequency estimates.
+
+    The trellis explicitly models the finite memory of the frequency pulse.
+    This is a research detector for discriminator observations, not yet a
+    complete passband receiver: timing, phase/frequency acquisition, and the
+    observation-noise model must be supplied by the surrounding receiver.
+    """
+    obs = np.asarray(observations_hz, dtype=float)
+    if obs.ndim != 1:
+        raise ValueError("observations_hz must be one-dimensional")
+    if noise_variance_hz2 <= 0:
+        raise ValueError("noise_variance_hz2 must be positive")
+    if obs.size == 0:
+        return np.empty(0, dtype=np.int64)
+
+    levels = np.asarray(config.tone_frequencies_hz, dtype=float)
+    taps = np.asarray(config.pulse_taps, dtype=float)
+    taps = taps / np.sum(taps)
+    memory = len(taps) - 1
+
+    # Each trellis state stores the most recent memory symbol indices.
+    # At burst start, edge extension is represented by repeating the first
+    # symbol in its initial history.
+    costs: dict[tuple[int, ...], float] = {}
+    paths: dict[tuple[int, ...], list[int]] = {}
+    for first in range(4):
+        initial_history = tuple([first] * memory)
+        costs[initial_history] = (obs[0] - levels[first]) ** 2
+        paths[initial_history] = [first]
+
+    for k in range(1, obs.size):
+        next_costs: dict[tuple[int, ...], float] = {}
+        next_paths: dict[tuple[int, ...], list[int]] = {}
+        for history, prior_cost in costs.items():
+            for symbol in range(4):
+                predicted = taps[0] * levels[symbol]
+                for j in range(memory):
+                    predicted += taps[j + 1] * levels[history[j]]
+                metric = prior_cost + (obs[k] - predicted) ** 2
+                new_history = (symbol,) + history[:max(0, memory - 1)]
+                if metric < next_costs.get(new_history, float("inf")):
+                    next_costs[new_history] = metric
+                    next_paths[new_history] = paths[history] + [symbol]
+        costs, paths = next_costs, next_paths
+
+    best_state = min(costs, key=costs.get)
+    return np.asarray(paths[best_state], dtype=np.int64)
