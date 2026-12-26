@@ -99,7 +99,8 @@ def calculate_packet_budget(
             best = (payload_bytes, info_bits, coded_bits, frame_symbols)
             break
 
-    assert best is not None
+    if best is None:
+        raise ValueError("preamble and fixed packet overhead do not fit in the burst")
     payload_bytes, info_bits, coded_bits, frame_symbols = best
     total_symbols = config.preamble_symbols + frame_symbols
     duration = total_symbols / config.symbol_rate
