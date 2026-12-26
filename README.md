@@ -105,3 +105,15 @@ The A0 burst wrapper emits exactly one sample per configured sample-clock
 instant within the symbol intervals; its receiver-only terminal extrapolation
 is not included in the transmitted buffer. This keeps the digital burst
 duration aligned with the symbol count rather than adding an extra sample.
+
+
+## A0 passband channel experiments
+
+The end-to-end A0 burst path now has a deterministic real-passband AWGN
+sweep harness with packet-error and acquisition/decode-failure accounting.
+It can also apply carrier offset, leading silence, gain, and clipping before
+noise is added. SNR is measured from waveform sample power, **not Eb/N0**;
+the receiver's discriminator-domain Viterbi noise parameter is a separate
+quantity. See [the A0 channel sweep methodology](docs/a0-channel-sweep.md).
+These are initial simulation tools, not calibrated sensitivity or radio
+performance results.
