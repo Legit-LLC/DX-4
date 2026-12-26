@@ -101,6 +101,15 @@ def acquire_and_demodulate(
                 energies = np.abs(blocks @ refs.T) ** 2
                 score = float(np.sum(energies[np.arange(known.size), known])
                               / (config.samples_per_symbol ** 2))
+                # Reject hypotheses that begin materially before the burst.
+                # Analytic conversion is non-causal and spreads some energy
+                # ahead of an onset, so the first-symbol energy is compared
+                # with the median preamble-symbol energy as an onset prior.
+                symbol_energy = np.mean(np.abs(blocks) ** 2, axis=1)
+                onset_ratio = float(
+                    symbol_energy[0] / (np.median(symbol_energy) + 1e-15)
+                )
+                score -= 10.0 * max(0.0, 1.0 - onset_ratio)
                 if best is None or score > best[0]:
                     best = (score, float(start), float(offset), float(ppm))
 
