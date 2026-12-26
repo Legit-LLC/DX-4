@@ -74,11 +74,11 @@ payload bit sequence. At 10 dB Eb/N0 it measured:
 
 | Scheme | BER | Errors / bits | 95% Wilson upper bound | Symbol rate | Tone span |
 |---|---:|---:|---:|---:|---:|
-| 2-FSK | 0.0028917 | 347 / 120,000 | 0.0032118 | 1,200 sym/s | 1,200 Hz |
+| 2-FSK | 0.0030250 | 363 / 120,000 | 0.0033520 | 1,200 sym/s | 1,200 Hz |
 | Uniform 4-FSK | 0.00006667 | 8 / 120,000 | 0.0001316 | 600 sym/s | 1,800 Hz |
 | DX-4 CP4FSK (current control) | 0.00009167 | 11 / 120,000 | 0.0001642 | 600 sym/s | 1,800 Hz |
 
-The uniform 4-FSK control measured about 43 times lower BER than 2-FSK in this
+The uniform 4-FSK control measured about 45 times lower BER than 2-FSK in this
 ideal, symbol-synchronous run, but its tone span is 50% wider. The detector
 uses an analytic representation of the real passband waveform to remove
 negative-frequency image bias before noncoherent tone correlation. This is an equal
