@@ -56,3 +56,12 @@ def test_complete_a0_burst_recovers_with_leading_silence_and_carrier_offset():
 def test_decode_burst_rejects_too_short_input():
     with pytest.raises(ValueError):
         decode_burst(np.zeros(100), 4)
+
+
+
+def test_burst_encoder_enforces_one_second_with_real_fec_overhead():
+    # 64 bytes represents a 14-byte packet envelope plus 50 application bytes.
+    accepted = encode_burst(bytes(64))
+    assert accepted.samples.size / DX4A0Config().sample_rate <= 1.0
+    with pytest.raises(ValueError, match="limit is 600 symbols"):
+        encode_burst(bytes(65))
