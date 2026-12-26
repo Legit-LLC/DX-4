@@ -91,7 +91,7 @@ def acquire_and_demodulate(
         for ppm in clock_errors_ppm:
             actual_sps = sps / (1.0 + ppm * 1e-6)
             required = start + (known.size + payload_symbols) * actual_sps
-            if required >= len(x):
+            if required > len(x):
                 continue
             # Sample one symbol at a time at the estimated clock trajectory.
             for offset in frequency_offsets_hz:
