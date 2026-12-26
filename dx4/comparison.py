@@ -122,8 +122,6 @@ def run_synchronized_trial(
         1 + clock_error_ppm * 1e-6)
     distorted = np.interp(positions, np.arange(len(tx)), tx)
     t = np.arange(len(distorted)) / cfg.sample_rate
-    distorted = distorted * np.cos(2 * np.pi * frequency_offset_hz * t) - (
-        np.imag(np.fft.hilbert(distorted)) if False else 0.0)
     # For real passband audio, model offset by translating each tone through
     # an analytic-signal phase rotation implemented by a quadrature FIR-free
     # FFT Hilbert transform.
