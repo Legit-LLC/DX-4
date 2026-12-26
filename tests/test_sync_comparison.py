@@ -34,7 +34,7 @@ def test_ideal_comparison_returns_both_baselines():
 
 def test_preamble_acquisition_finds_frame_start_and_payload():
     _, cfg = schemes()["2-FSK"]
-    preamble = np.tile(np.array([0, 1]), 8)
+    preamble = np.tile(np.array([0, 1]), 128)
     payload = np.array([1, 0, 1, 1, 0, 0, 1, 0])
     tx = modulate(np.concatenate((preamble, payload)), cfg)
     waveform = np.concatenate((np.zeros(3), tx))
