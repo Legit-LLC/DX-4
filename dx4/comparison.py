@@ -137,7 +137,7 @@ def run_synchronized_trial(
     payload = (bits.reshape(-1, scheme.bits_per_symbol) @ weights).astype(np.int64)
     # Equal 64-bit known preamble for every modulation order. This makes
     # acquisition overhead equal in seconds at the common information rate.
-    preamble_bits = np.random.default_rng(0).integers(0, 2, size=256, dtype=np.uint8)
+    preamble_bits = np.random.default_rng(0).integers(0, 2, size=1024, dtype=np.uint8)
     preamble = (preamble_bits.reshape(-1, scheme.bits_per_symbol) @ weights).astype(np.int64)
     tx_symbols = np.concatenate((preamble, payload))
     tx = modulate(tx_symbols, cfg)
