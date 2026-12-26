@@ -68,8 +68,12 @@ def discriminator_observations(samples: np.ndarray, config: DX4A0Config,
         raise ValueError("start_sample and symbol_count must be nonnegative")
     sps = config.samples_per_symbol
     needed = start_sample + symbol_count * sps
-    if needed >= x.size:
+    if needed > x.size:
         raise ValueError("not enough samples for requested symbols")
+    if needed == x.size:
+        edge = x[-min(80, x.size):]
+        terminal = _sinusoid_guard(edge, 1, config.sample_rate, before=False)
+        x = np.concatenate((x, terminal))
     analytic = _analytic_signal(x, config.sample_rate)
     phase_step = np.angle(analytic[1:] * np.conj(analytic[:-1]))
     inst_hz = phase_step * config.sample_rate / (2.0 * np.pi)
@@ -100,13 +104,6 @@ def receive(samples: np.ndarray, preamble: np.ndarray, payload_symbols: int,
     required_samples = total * sps
     if x.size < required_samples:
         raise ValueError("waveform is too short for preamble and payload")
-    # The transmitted burst contains exactly total*sps samples. For the final
-    # discriminator interval, synthesize one analysis-only sample by fitting
-    # the locally constant final-symbol sinusoid. It is never transmitted.
-    if x.size == required_samples:
-        edge = x[-min(80, x.size):]
-        terminal = _sinusoid_guard(edge, 1, config.sample_rate, before=False)
-        x = np.concatenate((x, terminal))
     expected = frequency_trajectory(known, config)
     peak = float(np.max(np.abs(x)))
     if peak <= 1e-12:
@@ -117,7 +114,7 @@ def receive(samples: np.ndarray, preamble: np.ndarray, payload_symbols: int,
     onset = int(active[0])
     radius = min(max_start_samples, 3)
     first_start = max(0, onset - radius)
-    last_start = min(onset + radius, x.size - total * sps - 1)
+    last_start = min(onset + radius, x.size - total * sps)
     best = None
     for start in range(first_start, last_start + 1):
         observed = discriminator_observations(x, config, start, total)
