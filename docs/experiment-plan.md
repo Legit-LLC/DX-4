@@ -1,11 +1,17 @@
 # DX-4 experimental plan
 
-## Candidate under test
+## Waveform status
 
-The first candidate is continuous-phase four-state FSK (CP4FSK). Tone offsets are
-configurable so uniform and deliberately nonuniform alphabets can be compared.
-The initial default is a symmetric, uniformly spaced four-tone alphabet. This
-is a control, not a claim that the proposed nonuniform design is superior.
+Conventional 2-FSK and uniform 4-FSK are benchmark controls only. They are not
+the proposed DX-4 waveform. The first distinct exploratory candidate is DX4-A0,
+specified in docs/dx4-waveform-design.md and implemented in
+dx4/candidate_a0.py. It combines nonuniform frequency states with finite-memory
+frequency shaping and continuous phase accumulation.
+
+DX4-A0 currently has an offline transmitter only. A sequence detector that
+models the pulse memory, burst synchronization, FEC integration, and measured
+radio-audio channel validation remain outstanding. Do not report a DX-4 BER
+advantage until those pieces permit a fair comparison.
 
 ## Fair-comparison rules
 
@@ -14,28 +20,46 @@ is a control, not a claim that the proposed nonuniform design is superior.
 2. Compare at equal information bit rate and report occupied bandwidth as well
    as sample rate.
 3. Normalize noise using a documented Eb/N0 definition for final curves.
-   The legacy `dx4-sweep` CLI reports measured real-sample-power SNR only.
-   Use `dx4-compare` for the new Eb/N0-normalized baseline; do not compare
-   legacy sample-SNR values directly with published Eb/N0 curves.
+   The legacy dx4-sweep CLI reports measured real-sample-power SNR only.
+   Use dx4-compare for the Eb/N0-normalized conventional control baseline.
 4. Include confidence intervals or enough bits to resolve low BER values.
 5. Separate ideal symbol-synchronous results from acquisition/impairment tests.
 6. Record configuration, software revision, seed, and all channel parameters.
+7. Compare both equal-information-rate and equal-occupied-bandwidth cases;
+   tone span is not a substitute for measured occupied bandwidth.
+
+## GMRS-oriented project envelope
+
+Use the project requirements supplied by the user without silently replacing
+them: maximum 1-second transmission duration; one transmission per 30 seconds
+elapsed; 25 kHz bandwidth on 462 MHz main/interstitial channels; 12.5 kHz on
+467 MHz interstitial channels; maximum deviation +/-5 kHz on 462 MHz main and
+interstitial channels and +/-2.5 kHz on 467 MHz interstitial channels; maximum
+audio frequency 3.125 kHz. These are design inputs, not a substitute for
+independent review of the complete transmitter configuration and applicable
+rules.
 
 ## Required next experiments
 
-- Uniform 4-FSK versus nonuniform 4-FSK spacing optimization.
-- 2-FSK, 4-FSK, GMSK and differential baselines under equal information rate.
-- Timing error, carrier/audio frequency offset, sample-clock mismatch.
-- Audio band limiting, pre/de-emphasis, clipping, companding and AGC.
-- Multipath/echo, fading, impulsive noise and acoustic coupling.
-- Preamble acquisition, symbol timing recovery and packet-level PER.
-- Spectral occupancy and adjacent-channel leakage with pulse shaping.
+- Implement a sequence detector for DX4-A0's finite-memory frequency pulse.
+- Optimize nonuniform state locations and pulse coefficients jointly.
+- Add packet preamble acquisition and timing/frequency recovery for DX4-A0.
+- Compare against 2-FSK and uniform 4-FSK at equal information rate and
+  equal measured occupied bandwidth.
+- Add FEC, interleaving, packet error rate, and one-second burst payload budget.
+- Model audio band limiting, response ripple, high-pass coupling,
+  pre/de-emphasis, compression, limiting, clipping, and AGC.
+- Add frequency error, sample-clock error, impulsive noise, echo, and acoustic
+  coupling.
+- Measure occupied spectrum and adjacent-channel behavior with a documented
+  measurement method.
+- Validate with captured audio from actual radio paths before making
+  real-radio performance claims.
 
 ## Interpretation limits
 
-The original symbol-synchronous detector assumes exact symbol boundaries and
-known tone frequencies. A batch preamble acquisition and clock-estimation
-receiver has since been added, but it is not yet a continuous timing/carrier
-tracking receiver. It remains a research baseline, not a complete modem. Simulation results do not
-establish performance over a particular radio's audio path or authorize RF
-transmission. Hardware and regulatory validation remain separate gates.
+The current synchronization receiver is a batch acquisition and clock
+estimator, not a continuous timing/carrier tracking loop. DX4-A0 is not yet a
+complete modem. Simulation results do not establish performance over a
+particular radio's audio path or authorize RF transmission. Hardware and
+regulatory validation remain separate gates.
