@@ -49,8 +49,9 @@ computationally expensive and intentionally favors transparency over speed.
 
 The `dx4.comparison` module adds a real-passband AWGN generator normalized by
 `Eb/N0`, using `sigma² = N0 Fs / 2` and `Eb = Psignal / Rb`. The first
-comparison holds information bit rate at 1200 bit/s and uses common payload
-bits. The 2-FSK and 4-FSK tone separations are one symbol-rate (orthogonal
+comparison holds information bit rate at 1200 bit/s, uses 120,000 common
+payload bits per curve, and reports the upper endpoint of a 95% Wilson BER
+interval. The 2-FSK and 4-FSK tone separations are one symbol-rate (orthogonal
 spacing), so occupied bandwidth is reported as a consequence, not silently
 forced equal. Ideal symbol-synchronous curves are kept separate from burst
 acquisition trials.
