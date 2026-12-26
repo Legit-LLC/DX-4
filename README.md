@@ -69,3 +69,15 @@ also contains a monotonic-clock transmission timing gate that models the
 one-second burst ceiling and 30-second start interval. It is policy logic only:
 no PTT or audio transmitter is connected yet, and a future transport must
 actively stop its output when the gate reports that the burst limit is reached.
+
+
+## Bit-level link coding
+
+A reference byte-to-four-state-symbol pipeline now lives in
+[`dx4/coding.py`](dx4/coding.py), with its processing order and limitations
+documented in [the bit-level link pipeline](docs/bit-level-link-pipeline.md).
+It includes an additional CRC-16/CCITT-FALSE, a terminated rate-1/2 K=3
+convolutional code, a rectangular block interleaver, four-state bit-pair
+mapping, and hard-decision Viterbi reconstruction. The pipeline is not yet
+connected to the A0 waveform, and its FEC/interleaver parameters remain
+experimental. No RF-channel performance is implied by its digital loopback.
