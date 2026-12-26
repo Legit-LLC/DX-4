@@ -1,0 +1,42 @@
+import numpy as np
+import pytest
+
+from dx4.candidate_a0 import DX4A0Config, frequency_trajectory, modulate as dx4a0_modulate
+from dx4.comparison import schemes
+from dx4.modem import modulate as fsk_modulate
+
+
+def test_benchmark_suite_contains_controls_only_until_dx4_receiver_exists():
+    assert set(schemes()) == {"2-FSK", "4-FSK"}
+
+
+def test_dx4_a0_uses_nonuniform_states_and_finite_memory_shaping():
+    cfg = DX4A0Config()
+    symbols = np.array([0, 3, 0, 2, 1, 3, 1, 0])
+    trajectory = frequency_trajectory(symbols, cfg)
+    assert trajectory.shape == symbols.shape
+    assert np.all(trajectory >= min(cfg.tone_frequencies_hz))
+    assert np.all(trajectory <= max(cfg.tone_frequencies_hz))
+    spacings = np.diff(cfg.tone_frequencies_hz)
+    assert len(set(np.round(spacings, 8))) > 1
+    changed = symbols.copy()
+    changed[2] = 1
+    assert not np.array_equal(trajectory, frequency_trajectory(changed, cfg))
+
+
+def test_dx4_a0_waveform_is_distinct_from_uniform_four_fsk_control():
+    cfg = DX4A0Config()
+    symbols = np.tile(np.array([0, 3, 1, 2, 2, 0, 3, 1]), 4)
+    dx4 = dx4a0_modulate(symbols, cfg)
+    control = fsk_modulate(symbols, schemes()["4-FSK"][1])
+    assert dx4.shape == control.shape
+    assert not np.allclose(dx4, control)
+
+
+def test_dx4_a0_audio_frequency_ceiling_and_phase_continuity():
+    cfg = DX4A0Config()
+    assert max(cfg.tone_frequencies_hz) < 3_125.0
+    symbols = np.array([0, 3, 1, 2, 0, 2, 3, 1])
+    waveform = dx4a0_modulate(symbols, cfg)
+    assert np.max(np.abs(waveform)) == pytest.approx(cfg.amplitude)
+    assert np.max(np.abs(np.diff(waveform))) < 0.5
