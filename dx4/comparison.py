@@ -6,7 +6,7 @@ import numpy as np
 
 from .metrics import ber, symbols_to_bits
 from .modem import FSKConfig, modulate
-from .synchronization import acquire_and_demodulate
+from .synchronization import acquire_and_demodulate, _analytic_signal
 
 
 @dataclass(frozen=True)
@@ -82,6 +82,9 @@ def run_ideal_comparison(
         for ebn0 in ebn0_points:
             rx = add_awgn_ebn0(tx, ebn0, 1200.0, cfg.sample_rate,
                                np.random.default_rng(seed + int(ebn0 * 100) + scheme.bits_per_symbol))
+            # Use the analytic passband representation so negative-frequency
+            # image leakage does not bias short-symbol real-tone correlations.
+            rx = _analytic_signal(rx)
             # Symbol-synchronous noncoherent correlator, deliberately isolated
             # from synchronization loss so the theoretical baseline is visible.
             sps = cfg.samples_per_symbol
