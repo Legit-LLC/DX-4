@@ -35,6 +35,13 @@ def schemes(bit_rate: float = 1200.0, sample_rate: float = 48000.0) -> dict[str,
         cfg = FSKConfig(sample_rate=sample_rate, symbol_rate=symbol_rate,
                         tones_hz=tones)
         result[name] = (Scheme(name, tones, bps), cfg)
+    # The current DX-4 CP4FSK prototype uses this same uniform four-tone
+    # alphabet. Keep it as a separately named row to make the present lack
+    # of a distinct waveform advantage explicit rather than imply one.
+    base_cfg = result["4-FSK"][1]
+    result["DX-4 CP4FSK"] = (
+        Scheme("DX-4 CP4FSK", base_cfg.tones_hz, 2), base_cfg
+    )
     return result
 
 
