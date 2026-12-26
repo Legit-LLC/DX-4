@@ -4,6 +4,10 @@ on:
   push:
     paths:
       - "android/**"
+      - "dx4/**"
+      - "tests/**"
+      - "docs/**"
+      - "pyproject.toml"
       - ".github/workflows/android.yml"
   pull_request:
     paths:
@@ -11,6 +15,18 @@ on:
       - ".github/workflows/android.yml"
 
 jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package and test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run modem, synchronization, and Eb/N0 tests
+        run: pytest -q
+
   build:
     runs-on: ubuntu-latest
     steps:
