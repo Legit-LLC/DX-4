@@ -112,4 +112,4 @@ def acquire_and_demodulate(
         decisions[j] = int(np.argmax(_tone_scores(
             block, tones, config.sample_rate, offset)))
     return SyncResult(decisions, start, offset, ppm,
-                      score / known.size / config.samples_per_symbol)
+                      score / known.size)
