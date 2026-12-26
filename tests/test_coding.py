@@ -64,3 +64,8 @@ def test_link_pipeline_detects_corrupted_coded_bit():
 def test_invalid_symbol_rejected():
     with pytest.raises(ValueError):
         fourary_symbols_to_bits([4])
+
+
+def test_interleaver_rows_must_preserve_symbol_pairing():
+    with pytest.raises(ValueError, match="even"):
+        LinkConfig(interleaver_rows=3)
