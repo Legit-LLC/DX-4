@@ -22,19 +22,6 @@ class SyncResult:
     timing_score: float
 
 
-def _sample_symbol(x: np.ndarray, start: float, sps: float, count: int,
-                   sample_rate: float) -> np.ndarray:
-    """Linearly interpolate count complete symbols onto nominal sample grid."""
-    n = np.arange(count * int(round(sps)), dtype=float)
-    # The output grid retains nominal samples/symbol while input positions
-    # follow the estimated receiver clock trajectory.
-    nominal_sps = int(round(sps))
-    positions = start + n * (sps / nominal_sps)
-    if positions[-1] >= len(x) - 1:
-        raise ValueError("not enough samples for requested symbols")
-    return np.interp(positions, np.arange(len(x)), x)
-
-
 def _analytic_signal(samples: np.ndarray) -> np.ndarray:
     """FFT-based analytic representation of a real passband burst."""
     spectrum = np.fft.fft(samples)
@@ -46,14 +33,6 @@ def _analytic_signal(samples: np.ndarray) -> np.ndarray:
         multiplier[0] = 1.0
         multiplier[1:(len(spectrum) + 1) // 2] = 2.0
     return np.fft.ifft(spectrum * multiplier)
-
-
-def _tone_scores(block: np.ndarray, tones: np.ndarray, fs: float,
-                 frequency_offset_hz: float) -> np.ndarray:
-    n = np.arange(len(block), dtype=float)
-    refs = np.exp(-2j * np.pi * (tones[:, None] + frequency_offset_hz)
-                  * n[None, :] / fs)
-    return np.abs(refs @ block) ** 2
 
 
 def acquire_and_demodulate(
@@ -90,45 +69,61 @@ def acquire_and_demodulate(
     start_candidates = np.arange(0.0, max_start + timing_step_samples * 0.5,
                                  timing_step_samples)
     tones = np.asarray(config.tones_hz, dtype=float)
-    best: tuple[float, int, float, float] | None = None
+    sample_n = np.arange(config.samples_per_symbol, dtype=float)
+    symbol_n = np.arange(known.size, dtype=float)
+    sample_axis = np.arange(len(x), dtype=float)
+    best: tuple[float, float, float, float] | None = None
 
+    # Vectorize the preamble correlations for each timing/clock hypothesis.
+    # This keeps the full CFO grid affordable even with long clock-recovery
+    # preambles.
     for start in start_candidates:
         for ppm in clock_errors_ppm:
             actual_sps = sps / (1.0 + ppm * 1e-6)
             required = start + (known.size + payload_symbols) * actual_sps
             if required > len(x):
                 continue
-            # Sample one symbol at a time at the estimated clock trajectory.
+            positions = (
+                start + symbol_n[:, None] * actual_sps
+                + sample_n[None, :] * (actual_sps / sps)
+            )
+            if positions[-1, -1] >= len(x) - 1:
+                continue
+            blocks = np.interp(positions.reshape(-1), sample_axis, x).reshape(
+                known.size, config.samples_per_symbol
+            )
             for offset in frequency_offsets_hz:
-                score = 0.0
-                valid = True
-                for i, expected in enumerate(known):
-                    pos = start + i * actual_sps + np.arange(config.samples_per_symbol) * (
-                        actual_sps / sps)
-                    if pos[-1] >= len(x) - 1:
-                        valid = False
-                        break
-                    block = np.interp(pos, np.arange(len(x)), x)
-                    energies = _tone_scores(block, tones, config.sample_rate, offset)
-                    # Keep the score on a fixed full-symbol scale. Dividing
-                    # by measured block energy makes a partly silent symbol
-                    # look deceptively good during frame-start search.
-                    score += float(energies[expected] /
-                                   (config.samples_per_symbol ** 2))
-                if valid and (best is None or score > best[0]):
-                    best = (score, start, float(offset), float(ppm))
+                refs = np.exp(
+                    -2j * np.pi * (tones[:, None] + offset)
+                    * sample_n[None, :] / config.sample_rate
+                )
+                energies = np.abs(blocks @ refs.T) ** 2
+                score = float(np.sum(energies[np.arange(known.size), known])
+                              / (config.samples_per_symbol ** 2))
+                if best is None or score > best[0]:
+                    best = (score, float(start), float(offset), float(ppm))
 
     if best is None:
         raise ValueError("waveform is too short for preamble and payload")
     score, start, offset, ppm = best
     actual_sps = sps / (1.0 + ppm * 1e-6)
-    decisions = np.empty(payload_symbols, dtype=np.int64)
-    for j in range(payload_symbols):
-        i = known.size + j
-        pos = start + i * actual_sps + np.arange(config.samples_per_symbol) * (
-            actual_sps / sps)
-        block = np.interp(pos, np.arange(len(x)), x)
-        decisions[j] = int(np.argmax(_tone_scores(
-            block, tones, config.sample_rate, offset)))
+    payload_n = np.arange(payload_symbols, dtype=float)
+    payload_positions = (
+        start + (known.size + payload_n[:, None]) * actual_sps
+        + sample_n[None, :] * (actual_sps / sps)
+    )
+    if payload_symbols and payload_positions[-1, -1] >= len(x):
+        raise ValueError("not enough samples for payload at acquired timing")
+    if payload_symbols:
+        payload_blocks = np.interp(
+            payload_positions.reshape(-1), sample_axis, x
+        ).reshape(payload_symbols, config.samples_per_symbol)
+        refs = np.exp(
+            -2j * np.pi * (tones[:, None] + offset)
+            * sample_n[None, :] / config.sample_rate
+        )
+        decisions = np.argmax(np.abs(payload_blocks @ refs.T) ** 2, axis=1)
+    else:
+        decisions = np.empty(0, dtype=np.int64)
     return SyncResult(decisions, start, offset, ppm,
                       score / known.size)
