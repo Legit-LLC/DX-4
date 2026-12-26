@@ -70,3 +70,21 @@ def test_joint_acquisition_handles_audio_offset_and_clock_error():
     assert result.frequency_offset_hz == 25.0
     assert result.clock_error_ppm == 1000.0
     assert np.array_equal(result.symbols, payload)
+
+
+
+def test_fractional_sample_start_is_recovered():
+    _, cfg = schemes()["2-FSK"]
+    preamble = np.tile(np.array([0, 1]), 8)
+    payload = np.array([1, 0, 1, 1, 0, 0, 1, 0])
+    tx = modulate(np.concatenate((preamble, payload)), cfg)
+    start = 3.5
+    positions = np.arange(len(tx) + 8, dtype=float) - start
+    waveform = np.interp(positions, np.arange(len(tx)), tx, left=0.0, right=0.0)
+    result = acquire_and_demodulate(
+        waveform, cfg, preamble, len(payload), max_start_samples=6,
+        frequency_offsets_hz=(0.0,), clock_errors_ppm=(0.0,),
+        timing_step_samples=0.25,
+    )
+    assert result.start_sample == pytest.approx(start, abs=0.25)
+    assert np.array_equal(result.symbols, payload)
