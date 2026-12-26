@@ -14,8 +14,10 @@ The repository contains a Python reference laboratory with:
 - BER/PER metrics and a repeatable command-line SNR sweep;
 - initial tests and an experimental plan.
 
-The initial four-tone profile is a control configuration. Nonuniform tone
-spacing is a research variable, not a proven improvement.
+Conventional 2-FSK and uniform 4-FSK are benchmark controls only. The first
+distinct exploratory waveform, DX4-A0, is implemented separately with
+nonuniform frequency states and finite-memory frequency shaping. It is a
+research candidate, not a validated or optimized modem.
 
 ## Quick start
 
@@ -52,6 +54,7 @@ pytest -q
 ```
 
 See [the synchronization and Eb/N0 methodology](docs/synchronization-and-ebn0.md)
-for the measured baseline, confidence bounds, tone-span caveat, and remaining
-validation work. The current DX-4 CP4FSK control is intentionally identical to
-uniform 4-FSK; no DX-4-specific performance advantage has yet been established.
+for the control-only measured baseline and remaining validation work. See
+[the DX-4 waveform design](docs/dx4-waveform-design.md) for the candidate A0
+definition and its current receiver/validation gaps. No performance advantage
+is claimed before a matched receiver and fair comparison exist.
