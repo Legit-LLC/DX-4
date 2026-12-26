@@ -27,6 +27,7 @@ def test_ideal_comparison_returns_both_baselines():
     rows = run_ideal_comparison((4.0,), bit_count=2400, seed=3)
     assert {r["scheme"] for r in rows} == {"2-FSK", "4-FSK", "DX-4 CP4FSK"}
     assert all(0 <= r["ber"] <= 1 for r in rows)
+    assert all(r["ber"] < r["ber_upper_95"] <= 1 for r in rows)
 
 
 def test_preamble_acquisition_finds_frame_start_and_payload():
