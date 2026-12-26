@@ -14,8 +14,8 @@ class LinkConfig:
     interleaver_rows: int = 8
 
     def __post_init__(self) -> None:
-        if self.interleaver_rows < 1:
-            raise ValueError("interleaver_rows must be positive")
+        if self.interleaver_rows < 2 or self.interleaver_rows % 2:
+            raise ValueError("interleaver_rows must be a positive even number")
 
 
 @dataclass(frozen=True)
