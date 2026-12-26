@@ -12,16 +12,24 @@ class DX4A0ReceiveResult:
     preamble_mse_hz2: float
 
 def _analytic_signal(samples: np.ndarray) -> np.ndarray:
+    """FFT analytic signal with reflected guards to suppress burst-edge ringing."""
     x = np.asarray(samples, dtype=float)
-    spectrum = np.fft.fft(x)
-    h = np.zeros(x.size, dtype=float)
-    if x.size % 2 == 0:
-        h[0] = h[x.size // 2] = 1.0
-        h[1:x.size // 2] = 2.0
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if x.size < 2:
+        return x.astype(complex)
+    guard = min(max(4 * 16, 64), x.size - 1)
+    padded = np.pad(x, (guard, guard), mode="reflect")
+    spectrum = np.fft.fft(padded)
+    h = np.zeros(padded.size, dtype=float)
+    if padded.size % 2 == 0:
+        h[0] = h[padded.size // 2] = 1.0
+        h[1:padded.size // 2] = 2.0
     else:
         h[0] = 1.0
-        h[1:(x.size + 1) // 2] = 2.0
-    return np.fft.ifft(spectrum * h)
+        h[1:(padded.size + 1) // 2] = 2.0
+    analytic = np.fft.ifft(spectrum * h)
+    return analytic[guard:guard + x.size]
 
 def discriminator_observations(samples: np.ndarray, config: DX4A0Config,
                                 start_sample: int, symbol_count: int) -> np.ndarray:
@@ -65,9 +73,6 @@ def receive(samples: np.ndarray, preamble: np.ndarray, payload_symbols: int,
     if x.size < total * sps + 1:
         raise ValueError("waveform is too short for preamble and payload")
     expected = frequency_trajectory(known, config)
-    # Detect the leading burst edge from the raw envelope first. Searching
-    # from sample zero lets FFT-Hilbert edge transients masquerade as a better
-    # preamble alignment. The local refinement accommodates small onset error.
     peak = float(np.max(np.abs(x)))
     if peak <= 1e-12:
         raise ValueError("input contains no detectable signal")
