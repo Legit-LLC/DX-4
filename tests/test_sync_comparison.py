@@ -51,7 +51,7 @@ def test_joint_acquisition_handles_audio_offset_and_clock_error():
     from dx4.synchronization import _analytic_signal
 
     _, cfg = schemes()["2-FSK"]
-    preamble = np.tile(np.array([0, 1]), 512)
+    preamble = np.random.default_rng(123).integers(0, 2, size=1024, dtype=np.int64)
     payload = np.array([1, 0, 1, 1, 0, 0, 1, 0])
     tx = modulate(np.concatenate((preamble, payload)), cfg)
     ppm = 100.0
@@ -75,7 +75,7 @@ def test_joint_acquisition_handles_audio_offset_and_clock_error():
 
 def test_fractional_sample_start_is_recovered():
     _, cfg = schemes()["2-FSK"]
-    preamble = np.tile(np.array([0, 1]), 8)
+    preamble = np.random.default_rng(456).integers(0, 2, size=32, dtype=np.int64)
     payload = np.array([1, 0, 1, 1, 0, 0, 1, 0])
     tx = modulate(np.concatenate((preamble, payload)), cfg)
     start = 3.5
