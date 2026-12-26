@@ -16,7 +16,7 @@ from .modem import FSKConfig
 @dataclass(frozen=True)
 class SyncResult:
     symbols: np.ndarray
-    start_sample: int
+    start_sample: float
     frequency_offset_hz: float
     clock_error_ppm: float
     timing_score: float
@@ -65,6 +65,7 @@ def acquire_and_demodulate(
     max_start_samples: int | None = None,
     frequency_offsets_hz: tuple[float, ...] = (-60., -40., -20., 0., 20., 40., 60.),
     clock_errors_ppm: tuple[float, ...] = (-200., -100., 0., 100., 200.),
+    timing_step_samples: float = 0.25,
 ) -> SyncResult:
     """Acquire a known preamble and demodulate a fixed-length payload.
 
@@ -82,12 +83,16 @@ def acquire_and_demodulate(
     if np.any(known < 0) or np.any(known >= len(config.tones_hz)):
         raise ValueError("preamble symbol outside tone alphabet")
     sps = float(config.samples_per_symbol)
+    if timing_step_samples <= 0:
+        raise ValueError("timing_step_samples must be positive")
     max_start = min(max_start_samples if max_start_samples is not None else
                     config.samples_per_symbol - 1, len(x) - 1)
+    start_candidates = np.arange(0.0, max_start + timing_step_samples * 0.5,
+                                 timing_step_samples)
     tones = np.asarray(config.tones_hz, dtype=float)
     best: tuple[float, int, float, float] | None = None
 
-    for start in range(max_start + 1):
+    for start in start_candidates:
         for ppm in clock_errors_ppm:
             actual_sps = sps / (1.0 + ppm * 1e-6)
             required = start + (known.size + payload_symbols) * actual_sps
