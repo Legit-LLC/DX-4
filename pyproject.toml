@@ -15,6 +15,7 @@ dev = ["pytest>=7.4"]
 
 [project.scripts]
 dx4-sweep = "dx4.cli:main"
+dx4-compare = "dx4.comparison:main"
 
 [tool.setuptools.packages.find]
 include = ["dx4*"]
