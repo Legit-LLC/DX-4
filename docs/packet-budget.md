@@ -57,3 +57,16 @@ The arithmetic is implemented in dx4/packet_budget.py. It does not yet
 include a concrete FEC encoder, bit interleaver, byte-to-symbol mapper,
 streaming modem, or measured radio-audio impairments. Those are required
 before the budget can be treated as an implemented link-layer capacity.
+
+
+## Superseding implementation-level result
+
+The figures above are idealized rate-accounting estimates, not the exact
+capacity of the implemented convolutional encoder. The integrated A0 encoder
+adds two link-CRC bytes, two trellis tail bits, and eight-row interleaver
+padding. It also carries the existing 14-byte Android packet envelope as
+input. Under the current 600-symbol/s, 64-symbol-preamble, one-second design,
+that implementation fits **50 application payload bytes** (64 bytes total
+including the Android envelope) in 596 symbols. A 51-byte application payload
+would require 604 symbols and is rejected by the burst encoder. See
+[a0-burst-integration.md](a0-burst-integration.md) for the exact calculation.
