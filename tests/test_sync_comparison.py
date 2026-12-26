@@ -44,3 +44,29 @@ def test_preamble_acquisition_finds_frame_start_and_payload():
     )
     assert result.start_sample == 3
     assert np.array_equal(result.symbols, payload)
+
+
+
+def test_joint_acquisition_handles_audio_offset_and_clock_error():
+    from dx4.synchronization import _analytic_signal
+
+    _, cfg = schemes()["2-FSK"]
+    preamble = np.tile(np.array([0, 1]), 8)
+    payload = np.array([1, 0, 1, 1, 0, 0, 1, 0])
+    tx = modulate(np.concatenate((preamble, payload)), cfg)
+    ppm = 100.0
+    positions = np.arange(len(tx)) * (1.0 + ppm * 1e-6)
+    clocked = np.interp(positions, np.arange(len(tx)), tx, left=0.0, right=0.0)
+    t = np.arange(len(clocked)) / cfg.sample_rate
+    shifted = np.real(_analytic_signal(clocked) * np.exp(2j * np.pi * 25.0 * t))
+    waveform = np.concatenate((np.zeros(3), shifted))
+
+    result = acquire_and_demodulate(
+        waveform, cfg, preamble, len(payload), max_start_samples=5,
+        frequency_offsets_hz=(0.0, 25.0, 50.0),
+        clock_errors_ppm=(0.0, 100.0, 200.0),
+    )
+    assert result.start_sample == pytest.approx(3.0, abs=0.25)
+    assert result.frequency_offset_hz == 25.0
+    assert result.clock_error_ppm == 100.0
+    assert np.array_equal(result.symbols, payload)
