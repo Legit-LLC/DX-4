@@ -120,3 +120,14 @@ the receiver's discriminator-domain Viterbi noise parameter is a separate
 quantity. See [the A0 channel sweep methodology](docs/a0-channel-sweep.md).
 These are initial simulation tools, not calibrated sensitivity or radio
 performance results.
+
+
+## Android live microphone ingress
+
+The Android Radio screen now has a permission-gated, lifecycle-controlled
+48 kHz mono PCM16 microphone capture path. Audio chunks feed the streaming
+frequency discriminator and fixed-clock symbol integrator without resetting
+state at chunk boundaries. This is a receive-only audio front end; it does not
+yet acquire or decode complete packets and it does not transmit. See
+[Android live audio ingress](docs/android-audio-capture.md) for the exact
+capture contract, remaining receiver work, and required device validation.
