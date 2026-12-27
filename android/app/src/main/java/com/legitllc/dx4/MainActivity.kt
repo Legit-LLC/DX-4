@@ -12,6 +12,8 @@ import com.legitllc.dx4.modem.StreamingA0PacketReceiver
 import com.legitllc.dx4.protocol.Dx4Packet
 import com.legitllc.dx4.protocol.PacketCodec
 import com.legitllc.dx4.audio.AudioRecordCapture
+import com.legitllc.dx4.audio.AudioTrackTransmitter
+import com.legitllc.dx4.modem.A0BurstCodec
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +55,10 @@ private fun Dx4App() {
     var audioRoute by remember { mutableStateOf("Acoustic coupling") }
     var receiveEnabled by remember { mutableStateOf(false) }
     var cwIdEnabled by remember { mutableStateOf(false) }
+    var transmitStatus by remember { mutableStateOf("No audio transmission started.") }
+    var nextSequence by remember { mutableIntStateOf(0) }
+    val audioTransmitter = remember { AudioTrackTransmitter() }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -89,8 +95,53 @@ private fun Dx4App() {
                     )
                     Screen.MESSAGES -> MessagesScreen(
                         messages = messages,
+                        transmitStatus = transmitStatus,
                         onAddDraft = { body ->
                             messages = messages + Message(body)
+                        },
+                        onTransmit = { body, source, destination ->
+                            try {
+                                val sequence = nextSequence
+                                val packet = Dx4Packet(
+                                    type = PacketCodec.TYPE_TEXT,
+                                    source = source,
+                                    destination = destination,
+                                    sequence = sequence,
+                                    payload = body.toByteArray(Charsets.UTF_8)
+                                )
+                                val packetBytes = PacketCodec.encode(packet)
+                                val burst = A0BurstCodec.encodeSelfDescribing(packetBytes)
+                                transmitStatus = "Preparing ${burst.durationMilliseconds.toInt()} ms audio burst."
+                                Thread({
+                                    try {
+                                        val result = audioTransmitter.transmit(burst.pcm16)
+                                        mainHandler.post {
+                                            when {
+                                                result.exceededMaximum -> {
+                                                    transmitStatus = "Transmission gate reported an overrun; do not use this build for on-air operation."
+                                                }
+                                                result.samplesWritten == burst.pcm16.size -> {
+                                                    transmitStatus = "Audio burst played in ${result.durationMilliseconds} ms. PTT was not controlled by the app."
+                                                    messages = messages + Message(body, "Audio played · sequence $sequence")
+                                                    nextSequence = (sequence + 1) and 0xFFFF
+                                                }
+                                                else -> {
+                                                    transmitStatus = "Audio output stopped at the one-second limit; packet may be incomplete."
+                                                }
+                                            }
+                                        }
+                                    } catch (failure: Exception) {
+                                        mainHandler.post {
+                                            transmitStatus = failure.message ?: "Audio transmission failed."
+                                        }
+                                    }
+                                }, "DX4-AudioTransmit").apply {
+                                    isDaemon = true
+                                    start()
+                                }
+                            } catch (failure: Exception) {
+                                transmitStatus = failure.message ?: "Unable to encode this message for A0."
+                            }
                         }
                     )
                     Screen.LOCATION -> LocationScreen()
@@ -179,17 +230,45 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun MessagesScreen(messages: List<Message>, onAddDraft: (String) -> Unit) {
+private fun MessagesScreen(
+    messages: List<Message>,
+    transmitStatus: String,
+    onAddDraft: (String) -> Unit,
+    onTransmit: (String, Int, Int) -> Unit
+) {
     var draft by remember { mutableStateOf("") }
+    var sourceId by remember { mutableStateOf("") }
+    var destinationId by remember { mutableStateOf("") }
+    val source = sourceId.toIntOrNull()
+    val destination = destinationId.toIntOrNull()
+    val addressesValid = source in 0..65535 && destination in 0..65535
+    val draftBytes = draft.toByteArray(Charsets.UTF_8).size
+
     PageColumn {
-        PageTitle("Messages", "Compose and manage outgoing text")
+        PageTitle("Messages", "Compose, save, and send short text packets")
         OutlinedTextField(
             value = draft,
             onValueChange = { draft = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Message") },
+            label = { Text("Message (up to 46 UTF-8 bytes)") },
             minLines = 3
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = sourceId,
+                onValueChange = { sourceId = it.filter(Char::isDigit).take(5) },
+                modifier = Modifier.weight(1f),
+                label = { Text("Source ID") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = destinationId,
+                onValueChange = { destinationId = it.filter(Char::isDigit).take(5) },
+                modifier = Modifier.weight(1f),
+                label = { Text("Destination ID") },
+                singleLine = true
+            )
+        }
         Button(
             onClick = {
                 val value = draft.trim()
@@ -201,6 +280,25 @@ private fun MessagesScreen(messages: List<Message>, onAddDraft: (String) -> Unit
             enabled = draft.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
         ) { Text("Save as draft") }
+        OutlinedButton(
+            onClick = { onTransmit(draft.trim(), source!!, destination!!) },
+            enabled = draft.isNotBlank() && addressesValid && draftBytes <= 46,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Play DX-4 transmit audio") }
+        Text(
+            "Hold the radio's PTT manually before playing. The app generates audio only; it does not key PTT. The output gate enforces a 1-second maximum and a 30-second minimum start interval.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp
+        )
+        InfoCard("TRANSMIT STATUS", "Audio output", transmitStatus)
+        if (draft.isNotEmpty()) {
+            Text(
+                "$draftBytes / 46 UTF-8 bytes",
+                color = if (draftBytes <= 46) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.error,
+                fontSize = 12.sp
+            )
+        }
         Text("OUTBOX", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (messages.isEmpty()) {
             Text("No messages yet. New messages are saved locally as drafts.")
