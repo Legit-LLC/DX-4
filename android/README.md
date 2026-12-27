@@ -24,8 +24,10 @@ gradle testDebugUnitTest assembleDebug
 - Version-1 GPS fix payload (signed E7 coordinates, accuracy centimetres,
   epoch-millisecond timestamp) and user-triggered GPS audio packet.
 - Manual ACK packets for received text/GPS messages; received ACKs are matched
-  against stored outgoing sequence numbers.
-- Local message history (up to 200 records) in app-private SharedPreferences.
+  against stored outgoing sequence numbers, and unacknowledged packets can be
+  manually resent.
+- Local message history (up to 200 records), station IDs, and next outgoing
+  sequence number persisted in app-private SharedPreferences.
 - Monotonic transmission gate enforcing a 1,000 ms maximum burst and 30,000 ms
   minimum start-to-start interval. Last start is persisted across app restarts
   and the gate fails closed after a device reboot.
@@ -50,7 +52,8 @@ gradle testDebugUnitTest assembleDebug
 
 ## Required validation before operational use
 
-GitHub Actions compile the app and run JVM tests. They do not test Android
+GitHub Actions compile the app, run JVM tests, and publish a debug APK artifact
+for each successful build. They do not test Android
 microphone/speaker hardware, actual acoustic or wired coupling, a real GMRS
 radio, PTT timing, clipping/AGC behavior, RF emissions, or legal/certification
 requirements. Device-level loopback and controlled radio-audio testing remain
