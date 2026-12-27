@@ -141,3 +141,13 @@ mapping, and hard-decision Viterbi decoding. It has JVM tests for round trips,
 single coded-bit correction, CRC rejection, and A0 symbol-budget counts. It is
 not yet connected to the Android audio receiver or transmitter. See
 [the Android link codec notes](docs/android-link-codec.md).
+
+
+## Android DX4-A0 PCM burst encoder
+
+The Android implementation now encodes a self-describing A0 burst from
+application bytes through the Kotlin link codec and into 48 kHz PCM16 audio.
+It enforces the 600-symbol / one-second ceiling; 60 link-input bytes fit
+exactly, while 61 are rejected. This is waveform generation only and is not
+yet connected to audio playback or PTT. See
+[the Android A0 burst encoder notes](docs/android-a0-burst-encoder.md).
