@@ -156,8 +156,8 @@ object A0BurstDecoder {
 
 private object A0SequenceDetector {
     private const val MEMORY = 4
-    private const val STATE_COUNT = 1 shl (2 * MEMORY)
-    private const val STATE_MASK = STATE_COUNT - 1
+    private const val STATE_COUNT = 256
+    private const val STATE_MASK = 255
     private val levels = doubleArrayOf(1_120.0, 1_640.0, 2_120.0, 2_680.0)
     private val taps = doubleArrayOf(1.0 / 9.0, 2.0 / 9.0, 3.0 / 9.0, 2.0 / 9.0, 1.0 / 9.0)
 
