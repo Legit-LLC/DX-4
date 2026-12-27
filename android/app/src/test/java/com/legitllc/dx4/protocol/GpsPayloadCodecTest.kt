@@ -11,7 +11,7 @@ class GpsPayloadCodecTest {
         val fix = GpsFixPayload(
             latitudeE7 = 61_218_000,
             longitudeE7 = -149_900_000,
-            accuracyCentimeters = 325,
+            accuracyCentimeters = 610,
             timestampEpochMs = 1_798_000_000_123L
         )
         val decoded = GpsPayloadCodec.decode(GpsPayloadCodec.encode(fix))
