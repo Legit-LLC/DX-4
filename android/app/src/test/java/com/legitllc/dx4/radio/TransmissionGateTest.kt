@@ -53,4 +53,28 @@ class TransmissionGateTest {
             TransmissionGate(maximumBurstMs = 2_000L, minimumStartIntervalMs = 1_000L)
         }
     }
+    @Test
+    fun restoredStartTimePreservesIntervalAcrossProcessRestart() {
+        val gate = TransmissionGate(initialLastStartMs = 10_000L)
+        assertFalse(gate.tryBegin(39_999L))
+        assertTrue(gate.tryBegin(40_000L))
+    }
+
+    @Test
+    fun persistsStartBeforeGrantingTransmission() {
+        var persisted: Long? = null
+        val gate = TransmissionGate(onStart = { persisted = it })
+        assertTrue(gate.tryBegin(123_456L))
+        assertEquals(123_456L, persisted)
+    }
+
+    @Test
+    fun persistenceFailureFailsClosedWithoutActivatingGate() {
+        val gate = TransmissionGate(onStart = { error("storage unavailable") })
+        assertThrows(IllegalStateException::class.java) {
+            gate.tryBegin(1_000L)
+        }
+        assertFalse(gate.isActive())
+    }
+
 }
