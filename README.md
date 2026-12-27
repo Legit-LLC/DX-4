@@ -64,11 +64,12 @@ is claimed before a matched receiver and fair comparison exist.
 ## One-second packet and transmission scheduling
 
 The current A0 framing assumptions and theoretical payload limits are documented
-in [the one-second packet budget](docs/packet-budget.md). The Android project
-also contains a monotonic-clock transmission timing gate that models the
-one-second burst ceiling and 30-second start interval. It is policy logic only:
-no PTT or audio transmitter is connected yet, and a future transport must
-actively stop its output when the gate reports that the burst limit is reached.
+in [the one-second packet budget](docs/packet-budget.md). Android audio playback
+is now connected to a monotonic-clock transmission gate that enforces the
+one-second burst ceiling and 30-second minimum start interval. The last start
+time is persisted across app process restarts. Audio is played through
+`AudioTrack`; radio PTT remains manual and is not controlled by the app. See
+[the Android transmitter notes](docs/android-audio-transmitter.md).
 
 
 ## Bit-level link coding
@@ -139,9 +140,8 @@ See [Android live audio ingress](docs/android-audio-capture.md) and
 The Android app now includes a Kotlin port of the Python link layer: CRC-16,
 terminated rate-1/2 convolutional coding, block interleaving, four-state
 mapping, and hard-decision Viterbi decoding. It has JVM tests for round trips,
-single coded-bit correction, CRC rejection, and A0 symbol-budget counts. It is
-not yet connected to the Android audio receiver or transmitter. See
-[the Android link codec notes](docs/android-link-codec.md).
+single coded-bit correction, CRC rejection, and A0 symbol-budget counts. It is connected to the Android A0 packet receiver and PCM burst encoder.
+See [the Android link codec notes](docs/android-link-codec.md).
 
 
 ## Android DX4-A0 PCM burst encoder
@@ -149,6 +149,7 @@ not yet connected to the Android audio receiver or transmitter. See
 The Android implementation now encodes a self-describing A0 burst from
 application bytes through the Kotlin link codec and into 48 kHz PCM16 audio.
 It enforces the 600-symbol / one-second ceiling; 60 link-input bytes fit
-exactly, while 61 are rejected. This is waveform generation only and is not
-yet connected to audio playback or PTT. See
-[the Android A0 burst encoder notes](docs/android-a0-burst-encoder.md).
+exactly, while 61 are rejected. The generated PCM16 is played through
+`AudioTrack` under the persistent one-second/30-second gate. PTT remains
+manual. See [the Android A0 burst encoder notes](docs/android-a0-burst-encoder.md)
+and [the transmitter notes](docs/android-audio-transmitter.md).
