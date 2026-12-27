@@ -28,3 +28,25 @@ def test_sweep_reports_packet_error_rate():
     )[0]
     assert point.packet_error_rate == point.packet_errors / 3
     assert 0.0 <= point.failure_rate <= point.packet_error_rate <= 1.0
+
+def test_wilson_intervals_are_bounded_and_nonzero_with_zero_observed_errors():
+    point = run_a0_snr_sweep(
+        b"DX4", (60.0,), trials_per_point=3, seed=17
+    )[0]
+    lower, upper = point.packet_error_rate_wilson_95
+    assert lower == 0.0
+    assert 0.0 < upper < 1.0
+    assert lower <= point.packet_error_rate <= upper
+
+    failure_lower, failure_upper = point.failure_rate_wilson_95
+    assert failure_lower == 0.0
+    assert 0.0 < failure_upper < 1.0
+
+
+def test_wilson_interval_handles_no_trials_and_rejects_invalid_counts():
+    from dx4.experiments_a0 import SweepPoint
+
+    assert SweepPoint(0.0, 0, 0, 0).packet_error_rate_wilson_95 == (0.0, 1.0)
+    with pytest.raises(ValueError, match="between zero and trials"):
+        SweepPoint(0.0, 2, 3, 0).packet_error_rate_wilson_95
+
