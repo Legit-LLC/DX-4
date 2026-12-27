@@ -1,7 +1,7 @@
-# Android live audio ingress
+# Android live audio receive path
 
-The Radio screen now requests Android's `RECORD_AUDIO` permission and can
-capture microphone audio through `AudioRecord`.
+The Radio screen requests Android's `RECORD_AUDIO` permission and captures
+microphone audio through `AudioRecord`.
 
 ## Capture contract
 
@@ -9,33 +9,60 @@ capture microphone audio through `AudioRecord`.
 - Read chunk: 960 samples (20 ms nominal).
 - Capture runs on a dedicated worker thread.
 - Capture is stopped and released when the Radio screen leaves composition.
-- The audio callback normalizes PCM16 to floating point and feeds
-  `StreamingFrequencyDiscriminator`, then `StreamingSymbolIntegrator`,
-  through `StreamingAudioDspPipeline`.
-- DSP state is retained across arbitrary microphone read boundaries.
+- Audio chunks are passed into a bounded rolling A0 packet receiver.
+- A decoded burst is passed through the Android application packet codec;
+  valid packets are added to the Messages screen.
 
-The capture implementation is in
+The capture implementation is
 `android/app/src/main/java/com/legitllc/dx4/audio/AudioRecordCapture.kt`.
-The DSP ingress is in
-`android/app/src/main/java/com/legitllc/dx4/modem/StreamingAudioDspPipeline.kt`.
+The rolling receiver is
+`android/app/src/main/java/com/legitllc/dx4/modem/StreamingA0PacketReceiver.kt`.
+The packet-level decoder is
+`android/app/src/main/java/com/legitllc/dx4/modem/A0BurstDecoder.kt`.
 
-## What this milestone does not do
+## Packet receive behavior
 
-The live path currently ends at fixed-clock symbol-frequency observations.
-It does not yet acquire a burst from continuous audio, recover fractional
-symbol timing or sample-clock drift, decode the A0 Viterbi/FEC/CRC frame,
-parse an application packet, or deliver a message. Those are the next receiver
-integration stages. The UI's capture switch controls microphone capture only;
-it does not play audio, key PTT, or transmit RF.
+The rolling receiver retains up to 57,600 samples (1.2 seconds) and retries
+packet acquisition at 4,800-sample (100 ms) intervals. The decoder uses the
+streaming FIR frequency discriminator, searches integer-sample burst starts
+around the detected audio onset, estimates carrier offset from the known
+preamble, decodes the protected two-byte length header, then performs A0
+sequence detection and both link/application CRC checks. It needs 65 samples
+of post-burst audio for the discriminator's fixed look-ahead.
 
-The A0 offline receiver remains the reference implementation for complete
-preamble/header/payload acquisition and CRC-checked loopback. The streaming
-front end is not yet claimed to have equivalent packet-level behavior.
+Valid application packet types currently have initial identifiers:
+- `1`: text, interpreted as UTF-8.
+- `2`: GPS, displayed as raw payload bytes in hexadecimal.
+- `3`: acknowledgement, displayed with its packet sequence number.
+
+These type assignments and the GPS payload representation are initial
+application-layer conventions, not a finalized interoperability specification.
+
+## Remaining receive limitations
+
+- Acquisition is integer-sample only; no fractional timing recovery.
+- Symbol integration uses the nominal 80 samples/symbol; sample-clock drift
+  tracking and timing-loop recovery are not implemented.
+- Carrier offset search is a coarse grid, not a continuous tracker.
+- The rolling receiver retries a buffered/offline decode; it is not a fully
+  streaming soft-decision Viterbi implementation.
+- False-alarm and missed-packet performance in noisy real radio audio has not
+  been measured.
+- GPS payload parsing, acknowledgement generation, retransmission state, and
+  persistent message storage are not yet implemented.
+
+## Transmit boundary
+
+The Kotlin A0 encoder can generate PCM16 bursts and enforces the 600-symbol /
+one-second limit. It is not connected to Android `AudioTrack`, a PTT
+interface, or the `TransmissionGate`. The app therefore does not yet transmit.
+The 30-second minimum start interval must be enforced at the eventual actual
+audio/PTT output boundary, not merely by a UI timer.
 
 ## Device validation still required
 
 CI compiles the Android application and runs JVM unit tests, but cannot verify
-physical microphone behavior. Device validation must measure actual capture
+physical microphone behavior. Device testing must measure actual capture
 sample rate, read overruns, callback latency, device-specific 48 kHz support,
-and behavior through acoustic and wired radio audio paths. No radio hardware
-or RF transmission is required for this receive-only test.
+and behavior through acoustic and wired radio audio paths. No RF performance
+or legal radio operation is established by the simulation or JVM tests.
