@@ -36,6 +36,26 @@ class A0BurstDecoderTest {
     }
 
     @Test
+    fun findsBurstAfterContinuousPrecedingTone() {
+        val payload = "burst after unrelated audio".toByteArray()
+        val burst = A0BurstCodec.encodeSelfDescribing(payload).pcm16
+        val leadingToneSamples = 7_321
+        val leadingTone = ShortArray(leadingToneSamples) { index ->
+            (0.22 * Short.MAX_VALUE *
+                kotlin.math.sin(2.0 * Math.PI * 1_700.0 * index / A0BurstCodec.SAMPLE_RATE_HZ))
+                .toInt().toShort()
+        }
+        val capture = ShortArray(leadingTone.size + burst.size + 65).also {
+            leadingTone.copyInto(it)
+            burst.copyInto(it, leadingTone.size)
+        }
+
+        val decoded = A0BurstDecoder.decode(capture)
+        assertArrayEquals(payload, decoded.payload)
+        assertTrue(kotlin.math.abs(decoded.startSample - leadingToneSamples) <= 1)
+    }
+
+    @Test
     fun rejectsCaptureWithoutDiscriminatorPostroll() {
         val burst = A0BurstCodec.encodeSelfDescribing("short".toByteArray())
         val capture = burst.pcm16.copyOf()
