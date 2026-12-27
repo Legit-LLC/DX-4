@@ -535,14 +535,34 @@ private fun SettingsScreen(cwIdEnabled: Boolean, onCwIdChange: (Boolean) -> Unit
 
 
 @Composable
-private fun LocationScreen() {
+private fun LocationScreen(
+    sourceId: String,
+    destinationId: String,
+    onSourceIdChange: (String) -> Unit,
+    onDestinationIdChange: (String) -> Unit,
+    onTransmitGps: (Location, Int, Int) -> Unit
+) {
     val context = LocalContext.current
+    val manager = remember {
+        context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var status by remember { mutableStateOf("No location fix loaded") }
     var coordinates by remember { mutableStateOf<String?>(null) }
     var fixTime by remember { mutableStateOf<String?>(null) }
+    var currentFix by remember { mutableStateOf<Location?>(null) }
+    var activeListener by remember { mutableStateOf<LocationListener?>(null) }
+    var timeoutRunnable by remember { mutableStateOf<Runnable?>(null) }
+    var requestedAction by remember { mutableStateOf("last") }
+
+    fun showLocation(location: Location, description: String) {
+        currentFix = location
+        coordinates = "%.6f, %.6f".format(location.latitude, location.longitude)
+        fixTime = DateFormat.getDateTimeInstance().format(Date(location.time))
+        status = description
+    }
 
     fun loadLastKnownLocation() {
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val candidates = manager.getProviders(true).mapNotNull { provider ->
             try {
                 manager.getLastKnownLocation(provider)
@@ -552,13 +572,59 @@ private fun LocationScreen() {
         }
         val best = candidates.maxByOrNull { it.time }
         if (best == null) {
+            currentFix = null
             coordinates = null
             fixTime = null
-            status = "No cached location is available. Enable device location and try again."
+            status = "No cached location is available. Request a fresh fix."
         } else {
-            coordinates = "%.6f, %.6f".format(best.latitude, best.longitude)
-            fixTime = DateFormat.getDateTimeInstance().format(Date(best.time))
-            status = "Last-known device location"
+            showLocation(best, "Last-known device location")
+        }
+    }
+
+    fun requestFreshLocation() {
+        val providers = manager.getProviders(true).filter {
+            it == LocationManager.GPS_PROVIDER || it == LocationManager.NETWORK_PROVIDER
+        }
+        if (providers.isEmpty()) {
+            status = "No enabled GPS or network location provider is available."
+            return
+        }
+        activeListener?.let { manager.removeUpdates(it) }
+        timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        status = "Waiting for a fresh GNSS/location fix…"
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) {
+                timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                timeoutRunnable = null
+                manager.removeUpdates(this)
+                activeListener = null
+                showLocation(location, "Fresh location fix received")
+            }
+
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+        }
+        activeListener = listener
+        val timeout = Runnable {
+            if (activeListener === listener) {
+                manager.removeUpdates(listener)
+                activeListener = null
+                status = "No fresh fix arrived within 30 seconds. Try again outdoors."
+            }
+        }
+        timeoutRunnable = timeout
+        mainHandler.postDelayed(timeout, 30_000L)
+        try {
+            providers.forEach { provider ->
+                manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+            }
+        } catch (failure: SecurityException) {
+            mainHandler.removeCallbacks(timeout)
+            timeoutRunnable = null
+            manager.removeUpdates(listener)
+            activeListener = null
+            status = "Location permission is required for a fresh fix."
         }
     }
 
@@ -568,47 +634,98 @@ private fun LocationScreen() {
         if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         ) {
-            loadLastKnownLocation()
+            if (requestedAction == "fresh") requestFreshLocation() else loadLastKnownLocation()
         } else {
             status = "Location permission was not granted."
+            currentFix = null
             coordinates = null
             fixTime = null
         }
     }
 
+    fun withLocationPermission(action: String) {
+        val fine = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) {
+            if (action == "fresh") requestFreshLocation() else loadLastKnownLocation()
+        } else {
+            requestedAction = action
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    DisposableEffect(manager) {
+        onDispose {
+            activeListener?.let { manager.removeUpdates(it) }
+            timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        }
+    }
+
+    val source = sourceId.toIntOrNull()
+    val destination = destinationId.toIntOrNull()
+    val addressesValid = source != null && source in 0..65535 &&
+        destination != null && destination in 0..65535
+
     PageColumn {
-        PageTitle("GPS / GNSS", "Position information for DX-4 messages")
+        PageTitle("GPS / GNSS", "Acquire and send a compact position fix")
         InfoCard(
             "LOCATION STATUS",
-            if (coordinates == null) "Unavailable" else "Fix available",
+            if (currentFix == null) "Unavailable" else "Fix available",
             status
         )
         if (coordinates != null) {
             InfoCard("COORDINATES", coordinates!!, "Latitude, longitude")
             InfoCard("FIX TIMESTAMP", fixTime ?: "Unknown", "Timestamp supplied by Android location provider")
+            InfoCard(
+                "HORIZONTAL ACCURACY",
+                if (currentFix?.hasAccuracy() == true) "%.1f m".format(currentFix!!.accuracy) else "Unknown",
+                "Provider-reported estimate"
+            )
         }
         Button(
-            onClick = {
-                val fine = ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_FINE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
-                val coarse = ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
-                if (fine || coarse) loadLastKnownLocation()
-                else permissionLauncher.launch(
-                    arrayOf(
-                        Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                    )
-                )
-            },
+            onClick = { withLocationPermission("last") },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Get last-known location") }
+        OutlinedButton(
+            onClick = { withLocationPermission("fresh") },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Acquire fresh location fix") }
+        HorizontalDivider()
+        Text("Packet addressing", fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = sourceId,
+                onValueChange = { onSourceIdChange(it.filter(Char::isDigit).take(5)) },
+                modifier = Modifier.weight(1f),
+                label = { Text("Source ID") },
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = destinationId,
+                onValueChange = { onDestinationIdChange(it.filter(Char::isDigit).take(5)) },
+                modifier = Modifier.weight(1f),
+                label = { Text("Destination ID") },
+                singleLine = true
+            )
+        }
+        OutlinedButton(
+            onClick = { onTransmitGps(currentFix!!, source!!, destination!!) },
+            enabled = currentFix != null && addressesValid,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Play DX-4 GPS packet audio") }
         Text(
-            "This reads Android's cached location only; it does not continuously track you or transmit coordinates. Fresh-fix acquisition and packet sharing are not yet implemented.",
+            "A GPS fix is sent only when you press the button. The version-1 payload contains latitude/longitude in signed E7, accuracy in centimetres, and the fix timestamp. Hold radio PTT manually before playing.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 13.sp
+            fontSize = 12.sp
         )
     }
 }
