@@ -27,7 +27,8 @@ def test_crc_rejects_corruption():
 
 
 def test_convolutional_code_round_trip():
-    rng = random.Random(7)\n    source = [rng.randint(0, 1) for _ in range(64)]
+    rng = random.Random(7)
+    source = [rng.randint(0, 1) for _ in range(64)]
     assert convolutional_decode_hard(convolutional_encode(source)) == source
 
 
