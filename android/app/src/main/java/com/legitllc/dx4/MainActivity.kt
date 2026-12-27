@@ -306,13 +306,15 @@ private fun HomeScreen(
 @Composable
 private fun MessagesScreen(
     messages: List<Message>,
+    sourceId: String,
+    destinationId: String,
     transmitStatus: String,
+    onSourceIdChange: (String) -> Unit,
+    onDestinationIdChange: (String) -> Unit,
     onAddDraft: (String) -> Unit,
     onTransmit: (String, Int, Int) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
-    var sourceId by remember { mutableStateOf("") }
-    var destinationId by remember { mutableStateOf("") }
     val source = sourceId.toIntOrNull()
     val destination = destinationId.toIntOrNull()
     val addressesValid = source != null && source in 0..65535 &&
@@ -331,14 +333,14 @@ private fun MessagesScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = sourceId,
-                onValueChange = { sourceId = it.filter(Char::isDigit).take(5) },
+                onValueChange = { onSourceIdChange(it.filter(Char::isDigit).take(5)) },
                 modifier = Modifier.weight(1f),
                 label = { Text("Source ID") },
                 singleLine = true
             )
             OutlinedTextField(
                 value = destinationId,
-                onValueChange = { destinationId = it.filter(Char::isDigit).take(5) },
+                onValueChange = { onDestinationIdChange(it.filter(Char::isDigit).take(5)) },
                 modifier = Modifier.weight(1f),
                 label = { Text("Destination ID") },
                 singleLine = true
