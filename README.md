@@ -128,11 +128,14 @@ performance results.
 The Android Radio screen now captures permission-gated 48 kHz mono PCM16
 audio, buffers microphone chunks, acquires self-describing DX4-A0 bursts,
 decodes the protected length header and payload, verifies both link and
-application CRCs, and delivers valid packets to Messages. Acquisition is
-integer-sample with fixed nominal symbol timing; fractional timing recovery,
-sample-clock tracking, and noisy real-radio validation remain outstanding.
-See [Android live audio ingress](docs/android-audio-capture.md) and
-[the A0 packet receiver notes](docs/android-a0-burst-receiver.md).
+application CRCs, and delivers valid packets to Messages. The app also has a
+versioned 19-byte GPS fix payload, fresh-location acquisition, and user-triggered
+ACK packets. Acquisition is integer-sample with fixed nominal symbol timing;
+fractional timing recovery, sample-clock tracking, automatic ACK/retry logic,
+and noisy real-radio validation remain outstanding. See
+[Android live audio ingress](docs/android-audio-capture.md),
+[the A0 packet receiver notes](docs/android-a0-burst-receiver.md), and
+[the GPS/ACK payload notes](docs/android-gps-and-ack.md).
 
 
 ## Android link coding
