@@ -228,6 +228,9 @@ private fun Dx4App() {
                                     "ACK for sequence ${received.sequence}"
                                 )
                             }
+                        },
+                        onResend = { packet ->
+                            playPacket(packet, "Manual resend · sequence ${packet.sequence}")
                         }
                     )
                     Screen.LOCATION -> LocationScreen(
@@ -376,7 +379,8 @@ private fun MessagesScreen(
     onDestinationIdChange: (String) -> Unit,
     onAddDraft: (String) -> Unit,
     onTransmit: (String, Int, Int) -> Unit,
-    onSendAck: (Dx4Packet) -> Unit
+    onSendAck: (Dx4Packet) -> Unit,
+    onResend: (Dx4Packet) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
     val source = sourceId.toIntOrNull()
@@ -450,10 +454,19 @@ private fun MessagesScreen(
                         Column(Modifier.padding(14.dp)) {
                             Text(message.body)
                             Text(message.direction, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
-                            if (message.packet != null && message.packet.type != PacketCodec.TYPE_ACK &&
-                                message.direction.startsWith("Received")) {
-                                OutlinedButton(onClick = { onSendAck(message.packet) }) {
-                                    Text("Send ACK")
+                            val storedPacket = message.packet
+                            if (storedPacket != null && storedPacket.type != PacketCodec.TYPE_ACK) {
+                                when {
+                                    message.direction.startsWith("Received") -> {
+                                        OutlinedButton(onClick = { onSendAck(storedPacket) }) {
+                                            Text("Send ACK")
+                                        }
+                                    }
+                                    message.direction.startsWith("Audio played") -> {
+                                        OutlinedButton(onClick = { onResend(storedPacket) }) {
+                                            Text("Resend (30-second gate)")
+                                        }
+                                    }
                                 }
                             }
                         }
