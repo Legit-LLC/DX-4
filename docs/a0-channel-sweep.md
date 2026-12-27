@@ -37,8 +37,13 @@ for point in results:
   metric parameter. It is not estimated from the passband AWGN and is not
   interchangeable with the sample-domain SNR setting.
 
+Each sweep point also reports two-sided 95% Wilson score intervals through
+`packet_error_rate_wilson_95` and `failure_rate_wilson_95`. These remain
+informative when zero errors are observed: zero observed errors in a small run
+does not imply a zero underlying error probability. With no trials, the
+interval is conservatively reported as `(0.0, 1.0)`.
+
 This harness is an initial baseline, not a calibrated sensitivity result.
 It does not yet implement fractional timing error, sample-clock drift,
-multipath/fading, AGC dynamics, acoustic transducer response, or statistical
-confidence intervals. Do not compare these SNR values directly with Eb/N0
-curves from other modem designs.
+multipath/fading, AGC dynamics, or acoustic transducer response. Do not compare
+these SNR values directly with Eb/N0 curves from other modem designs.
