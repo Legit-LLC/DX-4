@@ -30,3 +30,35 @@ def test_discriminator_tracks_designed_frequency_trajectory():
 def test_receiver_rejects_too_short_burst():
     with pytest.raises(ValueError):
         receive(np.zeros(100), np.zeros(8, dtype=np.int64), 10, DX4A0Config())
+
+
+def test_receiver_rejects_nonfinite_samples():
+    preamble = np.zeros(8, dtype=np.int64)
+    samples = np.zeros(8 * DX4A0Config().samples_per_symbol)
+    samples[10] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        receive(samples, preamble, 0)
+
+
+def test_receiver_rejects_invalid_preamble_symbol():
+    preamble = np.zeros(8, dtype=np.int64)
+    preamble[-1] = 4
+    samples = np.zeros(8 * DX4A0Config().samples_per_symbol)
+    with pytest.raises(ValueError, match="preamble symbols"):
+        receive(samples, preamble, 0)
+
+
+@pytest.mark.parametrize("offsets", [(float("nan"),), (float("inf"),)])
+def test_receiver_rejects_nonfinite_frequency_offset(offsets):
+    preamble = np.zeros(8, dtype=np.int64)
+    samples = modulate(preamble)
+    with pytest.raises(ValueError, match="frequency offsets"):
+        receive(samples, preamble, 0, frequency_offsets_hz=offsets)
+
+
+@pytest.mark.parametrize("variance", [0.0, -1.0, float("nan"), float("inf")])
+def test_receiver_rejects_invalid_metric_noise_variance(variance):
+    preamble = np.zeros(8, dtype=np.int64)
+    samples = modulate(preamble)
+    with pytest.raises(ValueError, match="noise_variance_hz2"):
+        receive(samples, preamble, 0, noise_variance_hz2=variance)
