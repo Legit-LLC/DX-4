@@ -12,7 +12,6 @@ import com.legitllc.dx4.modem.StreamingA0PacketReceiver
 import com.legitllc.dx4.protocol.Dx4Packet
 import com.legitllc.dx4.protocol.PacketCodec
 import com.legitllc.dx4.audio.AudioRecordCapture
-import com.legitllc.dx4.modem.StreamingAudioDspPipeline
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -230,7 +229,6 @@ private fun RadioScreen(
 ) {
     val context = LocalContext.current
     var captureStatus by remember { mutableStateOf("Microphone is off.") }
-    var pipeline by remember { mutableStateOf(StreamingAudioDspPipeline()) }
     val packetReceiver = remember { StreamingA0PacketReceiver() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val currentPacketHandler = rememberUpdatedState(onPacketReceived)
@@ -238,7 +236,6 @@ private fun RadioScreen(
     val capture = remember {
         AudioRecordCapture(
             onPcm = { pcm ->
-                pipeline.feed(pcm)
                 val decodedPayload = packetReceiver.feed(pcm)
                 if (decodedPayload != null) {
                     try {
@@ -265,7 +262,6 @@ private fun RadioScreen(
 
     fun stopCapture() {
         capture.stop()
-        if (!pipeline.isFinished) pipeline.finish()
         packetReceiver.reset()
         captureStatus = "Microphone stopped. No RF transmission occurred."
         onReceiveChange(false)
@@ -273,9 +269,8 @@ private fun RadioScreen(
 
     fun startCapture() {
         try {
-            pipeline = StreamingAudioDspPipeline()
             capture.start()
-            captureStatus = "Capturing 48 kHz mono PCM16; streaming DSP is active."
+            captureStatus = "Capturing 48 kHz mono PCM16; buffered A0 packet acquisition is active."
             onReceiveChange(true)
         } catch (failure: Exception) {
             captureStatus = failure.message ?: "Unable to start microphone capture."
@@ -296,7 +291,6 @@ private fun RadioScreen(
     DisposableEffect(capture) {
         onDispose {
             capture.stop()
-            if (!pipeline.isFinished) pipeline.finish()
             packetReceiver.reset()
             currentReceiveHandler.value(false)
         }
@@ -316,7 +310,7 @@ private fun RadioScreen(
             Column(Modifier.weight(1f)) {
                 Text("Receive audio", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Captures microphone PCM, acquires A0 bursts, verifies link and packet CRCs, and delivers decoded packets to Messages.",
+                    "Captures microphone PCM in chunks, acquires buffered A0 bursts, verifies both CRC layers, and delivers decoded packets to Messages.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -339,7 +333,7 @@ private fun RadioScreen(
         InfoCard("CAPTURE STATUS", if (receiveEnabled) "Active" else "Standby", captureStatus)
         InfoCard("SELECTED ROUTE", route, "Audio capture is local; no network or RF transmit path is connected.")
         Text(
-            "Receive currently uses integer-sample acquisition and fixed nominal timing. Fractional timing recovery, sample-clock tracking, and noisy real-radio validation remain outstanding. This control never keys PTT or transmits.",
+            "Receive currently uses a bounded audio window, integer-sample acquisition, and fixed nominal timing. Fractional timing recovery, sample-clock tracking, and noisy real-radio validation remain outstanding. This control never keys PTT or transmits.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
