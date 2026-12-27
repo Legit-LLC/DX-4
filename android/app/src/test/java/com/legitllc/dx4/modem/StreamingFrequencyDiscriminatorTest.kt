@@ -40,6 +40,16 @@ class StreamingFrequencyDiscriminatorTest {
     }
 
     @Test
+    fun coversAllFourDx4AudioStates() {
+        for (frequency in doubleArrayOf(1120.0, 1640.0, 2120.0, 2680.0)) {
+            val samples = tone(frequency, 12_000, 48_000.0)
+            val result = StreamingFrequencyDiscriminator().feed(samples)
+            val steady = result.frequencyHz.drop(500).sorted()
+            assertTrue(kotlin.math.abs(steady[steady.size / 2] - frequency) < 1.0)
+        }
+    }
+
+    @Test
     fun estimatesPositiveAudioCarrier() {
         val samples = tone(1900.0, 12_000, 48_000.0)
         val result = StreamingFrequencyDiscriminator().feed(samples)
