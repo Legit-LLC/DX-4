@@ -7,8 +7,9 @@ package com.legitllc.dx4.protocol
  *   sync[2] | version[1] | type[1] | source[2] | destination[2] |
  *   sequence[2] | payloadLength[2] | payload[n] | CRC-16/CCITT-FALSE[2]
  *
- * This is the application framing layer only. It does not imply that the
- * current app can yet modulate, transmit, or receive these bytes over a radio.
+ * This is the application framing layer. The Android app connects it to the
+ * experimental A0 audio encoder/decoder; radio PTT remains manual and the
+ * application format is still a project-specific research convention.
  */
 data class Dx4Packet(
     val type: Int,
