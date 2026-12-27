@@ -16,7 +16,7 @@ def test_byte_bit_conversion_is_msb_first():
 
 
 def test_crc_known_check_value():
-    assert append_crc(b"123456789") == b"123456789\\x29\\xB1"
+    assert append_crc(b"123456789") == b"123456789\x29\xB1"
 
 
 def test_crc_rejects_corruption():
