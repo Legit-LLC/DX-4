@@ -68,7 +68,13 @@ class AudioTrackTransmitter(
             error("Android could not initialize 48 kHz audio playback")
         }
 
-        if (!gate.tryBegin(SystemClock.elapsedRealtime())) {
+        val allowed = try {
+            gate.tryBegin(SystemClock.elapsedRealtime())
+        } catch (failure: Exception) {
+            track.release()
+            throw failure
+        }
+        if (!allowed) {
             track.release()
             throw IllegalStateException(
                 "Transmission blocked: an active burst or the 30-second interval is still in effect"
@@ -113,8 +119,11 @@ class AudioTrackTransmitter(
                 track.flush()
                 track.stop()
             } finally {
-                track.release()
-                completed = gate.finish(SystemClock.elapsedRealtime())
+                try {
+                    track.release()
+                } finally {
+                    completed = gate.finish(SystemClock.elapsedRealtime())
+                }
             }
         }
 
