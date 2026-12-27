@@ -23,8 +23,9 @@ The packet-level decoder is
 ## Packet receive behavior
 
 The rolling receiver retains up to 57,600 samples (1.2 seconds) and retries
-packet acquisition at 4,800-sample (100 ms) intervals. The decoder uses the
-streaming FIR frequency discriminator, searches integer-sample burst starts
+packet acquisition at 4,800-sample (100 ms) intervals. The rolling receiver feeds the streaming FIR frequency discriminator
+incrementally across chunks, then retries buffered preamble acquisition and
+packet decoding every 100 ms. The decoder searches integer-sample burst starts
 around the detected audio onset, estimates carrier offset from the known
 preamble, decodes the protected two-byte length header, then performs A0
 sequence detection and both link/application CRC checks. It needs 65 samples
