@@ -10,18 +10,23 @@ package com.legitllc.dx4.radio
  */
 class TransmissionGate(
     val maximumBurstMs: Long = MAXIMUM_BURST_MS,
-    val minimumStartIntervalMs: Long = MINIMUM_START_INTERVAL_MS
+    val minimumStartIntervalMs: Long = MINIMUM_START_INTERVAL_MS,
+    initialLastStartMs: Long? = null,
+    private val onStart: ((Long) -> Unit)? = null
 ) {
     data class CompletedBurst(
         val durationMs: Long,
         val exceededMaximum: Boolean
     )
 
-    private var lastStartMs: Long? = null
+    private var lastStartMs: Long? = initialLastStartMs
     private var activeStartMs: Long? = null
 
     init {
         require(maximumBurstMs > 0) { "maximumBurstMs must be positive" }
+        require(initialLastStartMs == null || initialLastStartMs >= 0) {
+            "initialLastStartMs must be nonnegative"
+        }
         require(minimumStartIntervalMs >= maximumBurstMs) {
             "minimumStartIntervalMs must be >= maximumBurstMs"
         }
@@ -36,6 +41,8 @@ class TransmissionGate(
             if (nowElapsedMs < previous) return false
             if (nowElapsedMs - previous < minimumStartIntervalMs) return false
         }
+        // Persist before granting the start so a storage failure fails closed.
+        onStart?.invoke(nowElapsedMs)
         activeStartMs = nowElapsedMs
         lastStartMs = nowElapsedMs
         return true
