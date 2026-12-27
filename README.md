@@ -85,20 +85,23 @@ experimental. No RF-channel performance is implied by its digital loopback.
 
 ## DX4-A0 end-to-end burst loopback
 
-The new `dx4/burst_a0.py` wrapper connects the byte-level FEC/interleaver
+The `dx4/burst_a0.py` wrapper connects the byte-level FEC/interleaver
 pipeline to the A0 modulator and offline preamble-acquisition receiver. It
-supports a complete digital encode/waveform/decode path when the receiver is
-given the original byte length. See
+provides both a legacy fixed-length path and a self-describing path with a
+protected two-byte payload-length header, so the latter does not require
+out-of-band knowledge of the payload length. See
 [the A0 burst integration notes](docs/a0-burst-integration.md). This remains
 a simulated offline reference; it is not a streaming implementation or a
 real-radio validation.
 
 
-For the current 600-symbol/s A0 candidate, the integrated encoder's calculated
-maximum application payload is 50 bytes when carrying the existing 14-byte
-Android packet envelope, using a 64-symbol preamble and the current eight-row
-interleaver. The calculation includes the link CRC, convolutional-code tail
-bits, and interleaver padding; see the integration notes for the arithmetic.
+For the current 600-symbol/s A0 candidate, the self-describing encoder's
+calculated maximum payload is 46 application bytes when carrying the existing
+14-byte Android packet envelope. This includes a 64-symbol preamble, 36-symbol
+protected length header, link CRC, convolutional-code tail bits, and
+interleaver padding. The legacy format without the on-air length header allows
+50 application bytes under the same packet-envelope assumption. See the
+integration notes for the exact arithmetic.
 
 
 The A0 burst wrapper emits exactly one sample per configured sample-clock
