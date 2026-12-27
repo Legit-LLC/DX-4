@@ -95,7 +95,7 @@ class StreamingSymbolIntegratorTest {
     @Test
     fun connectsDirectlyToStreamingDiscriminator() {
         val sampleRate = 48_000.0
-        val tone = DoubleArray(80 * 4 + 64) { index ->
+        val tone = DoubleArray(80 * 4 + 65) { index ->
             kotlin.math.cos(2.0 * Math.PI * 1640.0 * index / sampleRate)
         }
         val discriminator = StreamingFrequencyDiscriminator(sampleRate, halfLength = 64)
