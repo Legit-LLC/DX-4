@@ -227,8 +227,13 @@ private fun Dx4App() {
                         onPacketReceived = { packet ->
                             val body = when (packet.type) {
                                 PacketCodec.TYPE_TEXT -> String(packet.payload, Charsets.UTF_8)
-                                PacketCodec.TYPE_GPS -> "GPS packet (${packet.payload.size} bytes): " +
-                                    packet.payload.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                                PacketCodec.TYPE_GPS -> try {
+                                    val fix = GpsPayloadCodec.decode(packet.payload)
+                                    "GPS ${"%.6f".format(fix.latitude)}, ${"%.6f".format(fix.longitude)}" +
+                                        (fix.accuracyMeters?.let { " ±${"%.1f".format(it)} m" } ?: "")
+                                } catch (_: IllegalArgumentException) {
+                                    "Unrecognized GPS payload (${packet.payload.size} bytes)"
+                                }
                                 PacketCodec.TYPE_ACK -> "Acknowledgement for sequence ${packet.sequence}"
                                 else -> "Packet type ${packet.type} (${packet.payload.size} bytes)"
                             }
