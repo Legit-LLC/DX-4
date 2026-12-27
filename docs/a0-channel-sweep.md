@@ -15,6 +15,7 @@ results = run_a0_snr_sweep(
     trials_per_point=100,
     seed=2026,
     carrier_offset_hz=24.0,
+    clock_error_ppm=100.0,
 )
 for point in results:
     print(point.snr_db, point.packet_error_rate, point.failure_rate)
@@ -30,9 +31,12 @@ for point in results:
   decode failure from a silent wrong-payload result.
 - A fixed RNG seed makes a run reproducible. The same transmitted burst is
   used at every SNR point; noise realizations advance through one seeded RNG.
-- Optional carrier offset, leading silence, gain and hard clipping are
-  applied before AWGN. The receiver searches carrier offsets in 4-Hz steps
-  over ±80 Hz and supports integer-sample start acquisition.
+- Optional carrier offset, static sample-clock error, leading silence, gain and
+  hard clipping are applied before AWGN. Positive sample-clock ppm means the
+  receiver clock is faster than the transmitter clock. The model uses linear
+  interpolation; it does not model jitter or analog anti-alias filtering. The
+  receiver searches carrier offsets in 4-Hz steps over ±80 Hz and supports
+  integer-sample start acquisition.
 - The receiver's `noise_variance_hz2` is a discriminator-domain Viterbi
   metric parameter. It is not estimated from the passband AWGN and is not
   interchangeable with the sample-domain SNR setting.
@@ -44,6 +48,7 @@ does not imply a zero underlying error probability. With no trials, the
 interval is conservatively reported as `(0.0, 1.0)`.
 
 This harness is an initial baseline, not a calibrated sensitivity result.
-It does not yet implement fractional timing error, sample-clock drift,
-multipath/fading, AGC dynamics, or acoustic transducer response. Do not compare
+It does not yet implement fractional timing recovery, clock jitter,
+multipath/fading, AGC dynamics, or acoustic transducer response. Static sample-
+clock error is injectable, but the receiver has no timing-recovery loop. Do not compare
 these SNR values directly with Eb/N0 curves from other modem designs.
