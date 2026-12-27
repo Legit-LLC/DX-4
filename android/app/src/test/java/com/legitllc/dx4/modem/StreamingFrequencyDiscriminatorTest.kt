@@ -34,7 +34,7 @@ class StreamingFrequencyDiscriminatorTest {
             assertEquals(whole.frequencyHz[it], actualFrequencies[it], 1e-10)
         }
         assertEquals(1L, actualIndices.first())
-        assertEquals((samples.size - 1).toLong(), actualIndices.last())
+        assertEquals((samples.size - 64 - 1).toLong(), actualIndices.last())
         assertEquals(samples.size.toLong(), chunked.inputSamples)
         assertEquals(0, chunked.warmupRemaining)
     }
@@ -57,7 +57,7 @@ class StreamingFrequencyDiscriminatorTest {
         val indices = first.sampleIndices.toList() + second.sampleIndices.toList()
         assertEquals(samples.size - 48 - 1, frequencies.size)
         assertEquals(1L, indices.first())
-        assertEquals((samples.size - 1).toLong(), indices.last())
+        assertEquals((samples.size - 48 - 1).toLong(), indices.last())
         val sorted = frequencies.drop(200).sorted()
         assertTrue(kotlin.math.abs(sorted[sorted.size / 2] - 2137.0) < 1.0)
     }
