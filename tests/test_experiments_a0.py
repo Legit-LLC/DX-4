@@ -50,3 +50,7 @@ def test_wilson_interval_handles_no_trials_and_rejects_invalid_counts():
     with pytest.raises(ValueError, match="between zero and trials"):
         SweepPoint(0.0, 2, 3, 0).packet_error_rate_wilson_95
 
+def test_sweep_rejects_invalid_sample_clock_error():
+    with pytest.raises(ValueError, match="clock_error_ppm"):
+        run_a0_snr_sweep(b"DX4", (20.0,), clock_error_ppm=-1_000_000.0)
+\n
