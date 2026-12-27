@@ -82,7 +82,7 @@ def test_integrator_validates_symbol_size():
 
 def test_discriminator_output_connects_directly_to_integrator():
     sample_rate = 48_000.0
-    tone = np.cos(2 * np.pi * 1640.0 * np.arange(80 * 4 + 64) / sample_rate)
+    tone = np.cos(2 * np.pi * 1640.0 * np.arange(80 * 4 + 65) / sample_rate)
     discriminator = StreamingFrequencyDiscriminator(sample_rate, half_length=64)
     integrator = StreamingSymbolIntegrator(80)
     a = discriminator.feed(tone[:113])
