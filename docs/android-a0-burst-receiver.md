@@ -7,10 +7,11 @@ envelope.
 ## Receive chain
 
 1. `AudioRecordCapture` captures mono PCM16 at 48 kHz in 960-sample chunks.
-2. `StreamingA0PacketReceiver` retains a bounded rolling window of up to
-   57,600 samples and retries acquisition every 4,800 new samples.
-3. `A0BurstDecoder` runs the FIR frequency discriminator over the buffered
-   capture, detects a preamble candidate, searches integer sample offsets,
+2. `StreamingA0PacketReceiver` feeds the FIR frequency discriminator
+   incrementally across microphone chunks and retains a bounded rolling window
+   of up to 57,600 samples.
+3. Every 4,800 new samples, `A0BurstDecoder` reuses those indexed frequency
+   observations, detects a preamble candidate, and searches integer sample offsets,
    and selects a carrier offset from -80 through +80 Hz in 4 Hz increments.
 4. The known 64-symbol preamble initializes the A0 finite-memory sequence
    detector. The protected 36-symbol length header is decoded first.
