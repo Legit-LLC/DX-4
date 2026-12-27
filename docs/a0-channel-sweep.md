@@ -50,5 +50,5 @@ interval is conservatively reported as `(0.0, 1.0)`.
 This harness is an initial baseline, not a calibrated sensitivity result.
 It does not yet implement fractional timing recovery, clock jitter,
 multipath/fading, AGC dynamics, or acoustic transducer response. Static sample-
-clock error is injectable, but the receiver has no timing-recovery loop. Do not compare
-these SNR values directly with Eb/N0 curves from other modem designs.
+clock error is injectable, but the receiver has no timing-recovery loop.
+Do not compare these SNR values directly with Eb/N0 curves from other modem designs.
