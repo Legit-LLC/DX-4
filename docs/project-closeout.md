@@ -52,9 +52,12 @@ run includes full Android text/GPS application-to-A0 loopback tests, including
 a maximum-size one-second text packet. The incremental discriminator receiver
 was subsequently validated in run **#230**, which also passed both jobs.
 
-The workflow now additionally uploads `app-debug.apk` as the
-`dx4-android-debug` artifact. A successful run after that workflow change is
-required before treating the artifact publication step as verified.
+The workflow now uploads `app-debug.apk` as the `dx4-android-debug`
+artifact. GitHub Actions run **#234** passed both jobs and successfully
+published the artifact:
+[download the DX-4 Android debug artifact](https://github.com/Legit-LLC/DX-4/actions/runs/52080113686/artifacts/17964700299).
+The artifact is a debug build, not a production-signed release, and is retained
+for 14 days.
 
 ## Release decision
 
