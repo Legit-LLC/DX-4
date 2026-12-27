@@ -111,8 +111,12 @@ private fun Dx4App() {
                             }
                             result.samplesWritten == burst.pcm16.size -> {
                                 transmitStatus = "Audio burst played in ${result.durationMilliseconds} ms. PTT was not controlled by the app."
-                                messages = messages + Message(description, "Audio played · sequence ${packet.sequence}")
-                                if (nextSequence == packet.sequence) {
+                                messages = messages + Message(
+                                    description,
+                                    "Audio played · sequence ${packet.sequence}",
+                                    packet
+                                )
+                                if (packet.type != PacketCodec.TYPE_ACK && nextSequence == packet.sequence) {
                                     nextSequence = (packet.sequence + 1) and 0xFFFF
                                 }
                             }
@@ -256,7 +260,20 @@ private fun Dx4App() {
                                 PacketCodec.TYPE_ACK -> "Acknowledgement for sequence ${packet.sequence}"
                                 else -> "Packet type ${packet.type} (${packet.payload.size} bytes)"
                             }
-                            messages = messages + Message(body, "Received from ${packet.source}", packet)
+                            if (packet.type == PacketCodec.TYPE_ACK) {
+                                messages = messages.map { existing ->
+                                    val sentPacket = existing.packet
+                                    if (sentPacket != null &&
+                                        sentPacket.type != PacketCodec.TYPE_ACK &&
+                                        sentPacket.sequence == packet.sequence &&
+                                        sentPacket.destination == packet.source
+                                    ) {
+                                        existing.copy(direction = "Acknowledged by ${packet.source}")
+                                    } else existing
+                                } + Message(body, "Received from ${packet.source}", packet)
+                            } else {
+                                messages = messages + Message(body, "Received from ${packet.source}", packet)
+                            }
                         }
                     )
                     Screen.SETTINGS -> SettingsScreen(
@@ -411,7 +428,8 @@ private fun MessagesScreen(
                         Column(Modifier.padding(14.dp)) {
                             Text(message.body)
                             Text(message.direction, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
-                            if (message.packet != null && message.packet.type != PacketCodec.TYPE_ACK) {
+                            if (message.packet != null && message.packet.type != PacketCodec.TYPE_ACK &&
+                                message.direction.startsWith("Received")) {
                                 OutlinedButton(onClick = { onSendAck(message.packet) }) {
                                     Text("Send ACK")
                                 }
