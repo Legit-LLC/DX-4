@@ -24,9 +24,11 @@ ported to `com.legitllc.dx4.modem.StreamingFrequencyDiscriminator` for Android.
 
 Python and Android unit tests compare one-shot processing with arbitrary chunk
 partitions, including one-sample chunks and boundaries inside FIR warm-up.
-They verify identical concatenated estimates and sample indices, positive
-frequency estimates for known audio tones, phase continuity across chunk
-boundaries, and input/closed-stream validation.
+They verify identical concatenated estimates and sample indices, phase
+continuity across chunk boundaries, and recovery of the four A0 audio states
+(1120, 1640, 2120, and 2680 Hz) to within 1 Hz median error in clean synthetic
+tone tests. This is a component-level test, not a noisy-channel performance
+claim.
 
 ## Limits and next steps
 
