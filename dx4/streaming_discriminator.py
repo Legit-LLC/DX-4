@@ -29,13 +29,8 @@ class StreamingFrequencyDiscriminator:
     to processing the same samples in one call (up to floating-point error).
     """
 
-    def __init__(
-        self,
-        sample_rate: float = 48_000.0,
-        *,
-        half_length: int = 64,
-        minimum_envelope: float = 1e-8,
-    ) -> None:
+    def __init__(self, sample_rate: float = 48_000.0, *, half_length: int = 64,
+                 minimum_envelope: float = 1e-8) -> None:
         if not np.isfinite(sample_rate) or sample_rate <= 0:
             raise ValueError("sample_rate must be finite and positive")
         if half_length < 4:
@@ -87,7 +82,6 @@ class StreamingFrequencyDiscriminator:
 
         prior_count = self._input_count
         combined = np.concatenate((self._history, chunk))
-        # valid convolution yields one causal FIR output for each new sample.
         quadrature = np.convolve(combined, self._taps, mode="valid")
         positions = self._history.size + np.arange(chunk.size) - self.half_length
         in_phase = combined[positions]
@@ -95,24 +89,23 @@ class StreamingFrequencyDiscriminator:
 
         first_valid = max(0, self.half_length - prior_count)
         analytic = analytic[first_valid:]
-        first_index = prior_count + first_valid
+        # The Hilbert pair has half_length samples of group delay.
+        first_index = prior_count + first_valid - self.half_length
         if analytic.size == 0:
             frequencies = np.empty(0, dtype=float)
             indices = np.empty(0, dtype=np.int64)
         else:
             if self._previous_analytic is None:
                 pairs = analytic[1:] * np.conj(analytic[:-1])
-                end_indices = np.arange(
-                    first_index + 1, first_index + analytic.size, dtype=np.int64
-                )
+                end_indices = np.arange(first_index + 1,
+                                         first_index + analytic.size, dtype=np.int64)
             else:
                 pairs = np.concatenate((
                     np.asarray([analytic[0] * np.conj(self._previous_analytic)]),
                     analytic[1:] * np.conj(analytic[:-1]),
                 ))
-                end_indices = np.arange(
-                    first_index, first_index + analytic.size, dtype=np.int64
-                )
+                end_indices = np.arange(first_index,
+                                         first_index + analytic.size, dtype=np.int64)
             envelope_ok = np.abs(pairs) >= self.minimum_envelope ** 2
             frequencies = np.zeros(pairs.size, dtype=float)
             frequencies[envelope_ok] = (
