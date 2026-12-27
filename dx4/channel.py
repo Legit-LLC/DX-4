@@ -37,3 +37,22 @@ def apply_gain_and_clip(samples: np.ndarray, gain: float = 1.0, limit: float = 1
     if not np.isfinite(gain) or not np.isfinite(limit) or gain < 0 or limit <= 0:
         raise ValueError("gain must be finite and nonnegative; limit must be finite and positive")
     return np.clip(np.asarray(samples, dtype=float) * gain, -limit, limit)
+
+def apply_sample_clock_offset(samples: np.ndarray, clock_error_ppm: float) -> np.ndarray:
+    """Resample for receiver clock error relative to the transmitter.
+
+    Positive ppm means the receiver sampling clock is faster. Linear
+    interpolation is sufficient for small clock-error experiments, but is
+    not a production sample-rate converter and does not model clock jitter.
+    """
+    x = np.asarray(samples, dtype=float)
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if not np.isfinite(clock_error_ppm) or clock_error_ppm <= -1_000_000:
+        raise ValueError("clock_error_ppm must be finite and greater than -1e6")
+    if x.size < 2 or clock_error_ppm == 0:
+        return x.copy()
+
+    source_step = 1.0 / (1.0 + clock_error_ppm * 1e-6)
+    positions = np.arange(0.0, x.size - 1.0 + source_step * 1e-9, source_step)
+    return np.interp(positions, np.arange(x.size, dtype=float), x)
