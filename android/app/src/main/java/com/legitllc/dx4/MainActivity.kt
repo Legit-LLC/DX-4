@@ -8,12 +8,15 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import com.legitllc.dx4.modem.StreamingA0PacketReceiver
 import com.legitllc.dx4.protocol.Dx4Packet
 import com.legitllc.dx4.protocol.PacketCodec
 import com.legitllc.dx4.audio.AudioRecordCapture
 import com.legitllc.dx4.audio.AudioTrackTransmitter
 import com.legitllc.dx4.modem.A0BurstCodec
+import com.legitllc.dx4.radio.TransmissionGate
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,7 +60,34 @@ private fun Dx4App() {
     var cwIdEnabled by remember { mutableStateOf(false) }
     var transmitStatus by remember { mutableStateOf("No audio transmission started.") }
     var nextSequence by remember { mutableIntStateOf(0) }
-    val audioTransmitter = remember { AudioTrackTransmitter() }
+    val preferences = remember(context) {
+        context.getSharedPreferences("dx4_radio_timing", Context.MODE_PRIVATE)
+    }
+    val bootCount = remember(context) {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    }
+    val transmissionGate = remember(preferences, bootCount) {
+        val savedBootCount = preferences.getInt("tx_boot_count", -2)
+        val savedLastStart = preferences.getLong("tx_last_start_elapsed_ms", -1L)
+        val restoredStart = when {
+            savedLastStart < 0L -> null
+            savedBootCount == bootCount -> savedLastStart
+            else -> 0L // Fail closed for 30 seconds after a device reboot.
+        }
+        TransmissionGate(
+            initialLastStartMs = restoredStart,
+            onStart = { elapsedMs ->
+                val saved = preferences.edit()
+                    .putLong("tx_last_start_elapsed_ms", elapsedMs)
+                    .putInt("tx_boot_count", bootCount)
+                    .commit()
+                check(saved) { "Unable to persist the 30-second transmission lockout." }
+            }
+        )
+    }
+    val audioTransmitter = remember(transmissionGate) {
+        AudioTrackTransmitter(transmissionGate)
+    }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     MaterialTheme(
