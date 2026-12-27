@@ -241,7 +241,8 @@ private fun MessagesScreen(
     var destinationId by remember { mutableStateOf("") }
     val source = sourceId.toIntOrNull()
     val destination = destinationId.toIntOrNull()
-    val addressesValid = source in 0..65535 && destination in 0..65535
+    val addressesValid = source != null && source in 0..65535 &&
+        destination != null && destination in 0..65535
     val draftBytes = draft.toByteArray(Charsets.UTF_8).size
 
     PageColumn {
