@@ -16,10 +16,12 @@ then pads the coded stream to an interleaver-row multiple. With the current
 eight-row interleaver, the coded length is 16N+36 bits before padding.
 Four-state mapping carries two bits per symbol.
 
-The wrapper derives the exact padded symbol count from the caller-supplied
-input length. The length is therefore out-of-band at this stage; a future
-burst header must carry a protected length so a receiver can discover it
-without prior knowledge.
+The legacy `encode_burst()` / `decode_burst()` pair derives the exact
+padded symbol count from a caller-supplied input length. For reception without
+out-of-band length knowledge, use the self-describing pair documented below:
+`encode_self_describing_burst()` / `decode_self_describing_burst()`. The
+self-describing path sends a separately protected fixed-size length field
+after the preamble.
 
 ## Limitations
 
@@ -28,7 +30,8 @@ without prior knowledge.
   A0 configuration family.
 - Hard-decision Viterbi decoding is used; soft metrics are not yet wired in.
 - No channel coding selection, adaptive rate, retransmission, or application
-  packet framing is integrated.
+  message-type/address framing is integrated. The self-describing length field
+  only conveys the byte count; it is not a complete application packet header.
 - Passing an application packet envelope as input adds this link CRC on top
   of the packet codec's CRC.
 - No measured radio, acoustic coupling, or real GMRS equipment validation is
