@@ -58,7 +58,9 @@ def _wilson_interval(successes: int, trials: int, z: float = 1.959963984540054) 
         proportion * (1.0 - proportion) / trials
         + z2 / (4.0 * trials * trials)
     ) / denominator
-    return (max(0.0, center - half_width), min(1.0, center + half_width))
+    lower = 0.0 if successes == 0 else max(0.0, center - half_width)
+    upper = 1.0 if successes == trials else min(1.0, center + half_width)
+    return (lower, upper)
 
 
 def run_a0_snr_sweep(
