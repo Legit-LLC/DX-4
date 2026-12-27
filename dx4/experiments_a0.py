@@ -31,6 +31,32 @@ class SweepPoint:
     def failure_rate(self) -> float:
         return self.acquisition_or_decode_failures / self.trials if self.trials else 0.0
 
+    @property
+    def packet_error_rate_wilson_95(self) -> tuple[float, float]:
+        """Two-sided 95% Wilson score interval for packet error probability."""
+        return _wilson_interval(self.packet_errors, self.trials)
+
+    @property
+    def failure_rate_wilson_95(self) -> tuple[float, float]:
+        """Two-sided 95% Wilson score interval for acquisition/decode failures."""
+        return _wilson_interval(self.acquisition_or_decode_failures, self.trials)
+
+
+def _wilson_interval(successes: int, trials: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    if trials <= 0:
+        return (0.0, 1.0)
+    if not 0 <= successes <= trials:
+        raise ValueError("successes must be between zero and trials")
+    proportion = successes / trials
+    z2 = z * z
+    denominator = 1.0 + z2 / trials
+    center = (proportion + z2 / (2.0 * trials)) / denominator
+    half_width = z * math.sqrt(
+        proportion * (1.0 - proportion) / trials
+        + z2 / (4.0 * trials * trials)
+    ) / denominator
+    return (max(0.0, center - half_width), min(1.0, center + half_width))
+
 
 def run_a0_snr_sweep(
     payload: bytes,
