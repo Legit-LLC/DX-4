@@ -131,3 +131,13 @@ state at chunk boundaries. This is a receive-only audio front end; it does not
 yet acquire or decode complete packets and it does not transmit. See
 [Android live audio ingress](docs/android-audio-capture.md) for the exact
 capture contract, remaining receiver work, and required device validation.
+
+
+## Android link coding
+
+The Android app now includes a Kotlin port of the Python link layer: CRC-16,
+terminated rate-1/2 convolutional coding, block interleaving, four-state
+mapping, and hard-decision Viterbi decoding. It has JVM tests for round trips,
+single coded-bit correction, CRC rejection, and A0 symbol-budget counts. It is
+not yet connected to the Android audio receiver or transmitter. See
+[the Android link codec notes](docs/android-link-codec.md).
