@@ -1,6 +1,6 @@
 # DX-4 Android application
 
-Native Android application foundation using Kotlin and Jetpack Compose.
+Native Android application using Kotlin and Jetpack Compose.
 
 ## Build
 
@@ -12,28 +12,46 @@ From this directory, with Gradle 8.9 installed:
 gradle testDebugUnitTest assembleDebug
 ```
 
-## Current implementation
+## Implemented software path
 
-- Compose navigation shell: Home, Messages, Radio, Settings.
-- Local message drafts (not transmitted).
-- Radio route selection for acoustic coupling or wired audio.
-- Receive-monitor UI state (audio capture is not connected yet).
-- Optional audible Morse ID preference (tone generation is not connected yet).
-- Versioned application packet envelope with CRC-16/CCITT-FALSE and unit tests.
+- Compose screens: Home, Messages, GPS, Radio, Settings.
+- Permission-gated 48 kHz mono PCM16 microphone capture through `AudioRecord`.
+- Bounded rolling A0 receiver: preamble acquisition, protected length header,
+  A0 sequence detection, link CRC, application packet CRC, and delivery to
+  Messages.
+- Kotlin link codec and self-describing A0 PCM16 burst encoder.
+- Text message audio output through `AudioTrack`.
+- Version-1 GPS fix payload (signed E7 coordinates, accuracy centimetres,
+  epoch-millisecond timestamp) and user-triggered GPS audio packet.
+- Manual ACK packets for received text/GPS messages; received ACKs are matched
+  against stored outgoing sequence numbers.
+- Local message history (up to 200 records) in app-private SharedPreferences.
+- Monotonic transmission gate enforcing a 1,000 ms maximum burst and 30,000 ms
+  minimum start-to-start interval. Last start is persisted across app restarts
+  and the gate fails closed after a device reboot.
+- Unit tests for packet codecs, link coding, A0 encode/decode, packet loopback,
+  transmission timing, and streaming audio primitives.
 
-## Deliberate non-features in this build
+## Important boundaries
 
-There is no RF transmit path, PTT control, background transmission, audio modem,
-GPS acquisition, or network upload. The visible controls are honest UI scaffolding,
-not claims that those hardware functions are already implemented.
+- Audio playback does not control radio PTT. The user must manually key and
+  release the radio. There is no direct RF control or background transmitter.
+- The app's acoustic/wired route selector is informational; Android's current
+  audio routing determines the actual input/output device.
+- The live receiver uses buffered decoding, integer-sample acquisition, and
+  fixed nominal symbol timing. Fractional timing recovery, sample-clock drift
+  tracking, continuous carrier tracking, and calibrated noisy-channel
+  performance are not implemented.
+- ACKs are manual. Automatic ACK scheduling, retries, duplicate suppression,
+  and delivery timeout state are not implemented.
+- GPS is user-triggered. It is not continuous tracking and is not uploaded.
+- Message history is local and not encrypted by this project-specific store.
+- The Morse ID setting is a preference only; tone generation is not connected.
 
-## Planned implementation sequence
+## Required validation before operational use
 
-1. Wire microphone capture and audio playback behind explicit user actions.
-2. Add audio-device selection, level metering, clipping detection and loopback tests.
-3. Integrate the Python-validated modem design in a portable DSP core.
-4. Add preamble detection, symbol timing recovery and frequency-offset correction.
-5. Add permission-gated location acquisition and location packet encoding.
-6. Add acknowledgement/retry state machine and packet queue.
-7. Implement audible-tone Morse ID as a separately user-triggered audio feature.
-8. Add end-to-end tests with recorded audio fixtures before any radio interface.
+GitHub Actions compile the app and run JVM tests. They do not test Android
+microphone/speaker hardware, actual acoustic or wired coupling, a real GMRS
+radio, PTT timing, clipping/AGC behavior, RF emissions, or legal/certification
+requirements. Device-level loopback and controlled radio-audio testing remain
+mandatory before treating the prototype as operational.
