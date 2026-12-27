@@ -134,8 +134,11 @@ ACK packets. Acquisition is integer-sample with fixed nominal symbol timing;
 fractional timing recovery, sample-clock tracking, automatic ACK/retry logic,
 and noisy real-radio validation remain outstanding. See
 [Android live audio ingress](docs/android-audio-capture.md),
-[the A0 packet receiver notes](docs/android-a0-burst-receiver.md), and
-[the GPS/ACK payload notes](docs/android-gps-and-ack.md).
+[the A0 packet receiver notes](docs/android-a0-burst-receiver.md),
+[the GPS/ACK payload notes](docs/android-gps-and-ack.md), and
+[the local message-store notes](docs/android-message-store.md). Received ACKs
+are matched to stored outgoing packet sequences; automatic ACKs and retries
+are not yet implemented.
 
 
 ## Android link coding
