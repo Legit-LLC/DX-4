@@ -28,7 +28,7 @@ def test_streaming_discriminator_is_invariant_to_chunk_boundaries():
     assert np.array_equal(actual_indices, expected.sample_indices)
     assert np.allclose(actual_frequencies, expected.frequency_hz, atol=1e-10)
     assert actual_indices[0] == 1
-    assert actual_indices[-1] == samples.size - 1
+    assert actual_indices[-1] == samples.size - 64 - 1
     assert chunked.input_samples == samples.size
     assert chunked.warmup_remaining == 0
 
@@ -52,7 +52,7 @@ def test_streaming_discriminator_retains_phase_across_chunk_boundary():
     combined_indices = np.concatenate((first.sample_indices, second.sample_indices))
     assert combined.size == samples.size - 48 - 1
     assert combined_indices[0] == 1
-    assert combined_indices[-1] == samples.size - 1
+    assert combined_indices[-1] == samples.size - 48 - 1
     assert abs(float(np.median(combined[200:])) - 2137.0) < 1.0
 
 
