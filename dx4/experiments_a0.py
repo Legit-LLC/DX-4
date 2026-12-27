@@ -76,7 +76,7 @@ def run_a0_snr_sweep(
     clip_limit: float = 1.0,
     receiver_metric_noise_variance_hz2: float = 100.0,
 ) -> tuple[SweepPoint, ...]:
-    """Run deterministic real-passband AWGN trials through the full decoder.
+    """Run deterministic impaired real-passband trials through the full decoder.
 
     Packet errors include both decoder exceptions and incorrect recovered
     payloads. Acquisition/decode failures are separately counted as the
