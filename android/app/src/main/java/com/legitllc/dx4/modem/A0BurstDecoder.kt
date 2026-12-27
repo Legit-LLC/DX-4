@@ -14,8 +14,8 @@ data class A0DecodedBurst(
  * Buffered packet decoder over captured PCM16 audio and indexed discriminator output.
  *
  * It uses the same indexed streaming discriminator as the live capture path,
- * searches a small integer-sample onset neighborhood, estimates carrier
- * offset from the known preamble, then decodes the protected length header
+ * searches the buffered window for the known preamble, estimates carrier
+ * offset, then decodes the protected length header
  * and payload. The input must include at least halfLength+1 samples of
  * post-burst audio so the causal Hilbert pair can flush its fixed look-ahead.
  *
@@ -24,7 +24,6 @@ data class A0DecodedBurst(
  */
 object A0BurstDecoder {
     private const val HILBERT_HALF_LENGTH = 64
-    private const val MAXIMUM_START_SEARCH_SAMPLES = 4
     private const val HEADER_BYTES = 2
 
     fun decode(pcm16: ShortArray): A0DecodedBurst {
@@ -122,7 +121,7 @@ object A0BurstDecoder {
         }
         require(coarseBest != null) { "preamble acquisition failed" }
 
-        var best = coarseBest
+        var best = requireNotNull(coarseBest)
         for (start in maxOf(0, coarseBest.first - 7)..minOf(maxStart, coarseBest.first + 7)) {
             val candidate = scoreAt(start) ?: continue
             if (candidate.third < best.third) best = candidate
