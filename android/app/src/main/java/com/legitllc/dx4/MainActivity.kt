@@ -222,7 +222,7 @@ private fun HomeScreen(
             Text("Configure radio audio")
         }
         Text(
-            "Transmit is not connected in this build. Messages remain local drafts until a validated modem and radio transport are implemented.",
+            "DX-4 audio playback is available for short text packets. Radio PTT must be operated manually; this app does not key or control the radio.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
@@ -430,7 +430,7 @@ private fun RadioScreen(
             )
         }
         InfoCard("CAPTURE STATUS", if (receiveEnabled) "Active" else "Standby", captureStatus)
-        InfoCard("SELECTED ROUTE", route, "Audio capture is local; no network or RF transmit path is connected.")
+        InfoCard("SELECTED ROUTE", route, "Android controls the actual audio output route; the app does not key PTT.")
         Text(
             "Receive currently uses a bounded audio window, integer-sample acquisition, and fixed nominal timing. Fractional timing recovery, sample-clock tracking, and noisy real-radio validation remain outstanding. This control never keys PTT or transmits.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
