@@ -137,8 +137,8 @@ and noisy real-radio validation remain outstanding. See
 [the A0 packet receiver notes](docs/android-a0-burst-receiver.md),
 [the GPS/ACK payload notes](docs/android-gps-and-ack.md), and
 [the local message-store notes](docs/android-message-store.md). Received ACKs
-are matched to stored outgoing packet sequences; automatic ACKs and retries
-are not yet implemented.
+are matched to stored outgoing packet sequences; users can manually resend
+unacknowledged packets, while automatic ACKs and retries are not implemented.
 
 
 ## Android link coding
