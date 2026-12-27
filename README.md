@@ -122,15 +122,16 @@ These are initial simulation tools, not calibrated sensitivity or radio
 performance results.
 
 
-## Android live microphone ingress
+## Android live packet reception
 
-The Android Radio screen now has a permission-gated, lifecycle-controlled
-48 kHz mono PCM16 microphone capture path. Audio chunks feed the streaming
-frequency discriminator and fixed-clock symbol integrator without resetting
-state at chunk boundaries. This is a receive-only audio front end; it does not
-yet acquire or decode complete packets and it does not transmit. See
-[Android live audio ingress](docs/android-audio-capture.md) for the exact
-capture contract, remaining receiver work, and required device validation.
+The Android Radio screen now captures permission-gated 48 kHz mono PCM16
+audio, buffers microphone chunks, acquires self-describing DX4-A0 bursts,
+decodes the protected length header and payload, verifies both link and
+application CRCs, and delivers valid packets to Messages. Acquisition is
+integer-sample with fixed nominal symbol timing; fractional timing recovery,
+sample-clock tracking, and noisy real-radio validation remain outstanding.
+See [Android live audio ingress](docs/android-audio-capture.md) and
+[the A0 packet receiver notes](docs/android-a0-burst-receiver.md).
 
 
 ## Android link coding
