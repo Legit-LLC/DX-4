@@ -233,7 +233,7 @@ def decode_self_describing_burst(
     return DX4A0SelfDescribingBurstResult(
         payload=payload,
         input_length_bytes=payload_length,
-        start_sample=header_detected.start_sample,
+        start_sample=analysis_start_sample,
         frequency_offset_hz=header_detected.frequency_offset_hz,
         preamble_mse_hz2=header_detected.preamble_mse_hz2,
     )
