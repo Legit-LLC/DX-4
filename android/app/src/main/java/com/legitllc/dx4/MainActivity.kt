@@ -45,7 +45,11 @@ private enum class Screen(val label: String) {
     HOME("Home"), MESSAGES("Messages"), LOCATION("GPS"), RADIO("Radio"), SETTINGS("Settings")
 }
 
-private data class Message(val body: String, val direction: String = "Draft")
+private data class Message(
+    val body: String,
+    val direction: String = "Draft",
+    val packet: Dx4Packet? = null
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -189,6 +193,25 @@ private fun Dx4App() {
                                 ),
                                 body
                             )
+                        },
+                        onSendAck = { received ->
+                            val localSource = if (received.destination != 0) {
+                                received.destination
+                            } else sourceId.toIntOrNull() ?: -1
+                            if (localSource !in 0..65535) {
+                                transmitStatus = "Enter a valid source ID before acknowledging a broadcast packet."
+                            } else {
+                                playPacket(
+                                    Dx4Packet(
+                                        type = PacketCodec.TYPE_ACK,
+                                        source = localSource,
+                                        destination = received.source,
+                                        sequence = received.sequence,
+                                        payload = byteArrayOf()
+                                    ),
+                                    "ACK for sequence ${received.sequence}"
+                                )
+                            }
                         }
                     )
                     Screen.LOCATION -> LocationScreen(
@@ -237,7 +260,7 @@ private fun Dx4App() {
                                 PacketCodec.TYPE_ACK -> "Acknowledgement for sequence ${packet.sequence}"
                                 else -> "Packet type ${packet.type} (${packet.payload.size} bytes)"
                             }
-                            messages = messages + Message(body, "Received from ${packet.source}")
+                            messages = messages + Message(body, "Received from ${packet.source}", packet)
                         }
                     )
                     Screen.SETTINGS -> SettingsScreen(
@@ -317,7 +340,8 @@ private fun MessagesScreen(
     onSourceIdChange: (String) -> Unit,
     onDestinationIdChange: (String) -> Unit,
     onAddDraft: (String) -> Unit,
-    onTransmit: (String, Int, Int) -> Unit
+    onTransmit: (String, Int, Int) -> Unit,
+    onSendAck: (Dx4Packet) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
     val source = sourceId.toIntOrNull()
@@ -391,6 +415,11 @@ private fun MessagesScreen(
                         Column(Modifier.padding(14.dp)) {
                             Text(message.body)
                             Text(message.direction, color = MaterialTheme.colorScheme.secondary, fontSize = 12.sp)
+                            if (message.packet != null && message.packet.type != PacketCodec.TYPE_ACK) {
+                                OutlinedButton(onClick = { onSendAck(message.packet) }) {
+                                    Text("Send ACK")
+                                }
+                            }
                         }
                     }
                 }
