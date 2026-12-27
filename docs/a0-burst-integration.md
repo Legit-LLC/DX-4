@@ -73,3 +73,53 @@ one-sample overrun beyond its symbol duration. The offline receiver estimates
 one terminal analysis-only sample from the final symbol's locally constant
 sinusoid when needed; that synthetic sample is not part of the transmitted
 burst. The edge extrapolator uses the configured sample rate.
+
+
+## Protected self-describing burst format (prototype)
+
+The self-describing prototype adds a fixed two-byte unsigned big-endian
+application-data length field between the known preamble and payload. The
+length field is itself passed through the existing link protection pipeline:
+CRC-16, rate-1/2 K=3 convolutional coding with termination, eight-row block
+interleaving, and four-state mapping. Its encoded size is fixed at 36 symbols
+with the current link configuration. The application payload is then encoded
+as a separate protected link frame.
+
+The receiver first acquires the known preamble and decodes the fixed-size
+length header. It uses the recovered byte count to calculate the exact payload
+symbol count, then detects the payload while carrying the frequency-pulse
+history across both the preamble/header and header/payload boundaries. The
+public entry points are `encode_self_describing_burst()` and
+`decode_self_describing_burst()`; the original `encode_burst()` and
+`decode_burst()` remain available as the earlier out-of-band-length format.
+
+### Revised one-second capacity
+
+At 600 symbols/s, the one-second ceiling is 600 symbols. The fixed preamble
+uses 64 symbols and the protected two-byte length header uses 36, leaving
+500 symbols for the independently protected payload frame.
+
+For N payload bytes, the current encoder requires
+`ceil_to_8(16*N + 36) / 2` four-state symbols. Therefore 60 bytes fit exactly:
+the payload occupies 500 symbols and the complete burst occupies 600 symbols.
+61 bytes require 508 payload symbols, producing a 608-symbol burst, and are
+rejected by the encoder.
+
+When the payload is a complete Android packet envelope, its existing 14-byte
+fixed overhead leaves **46 bytes for application data**. This is a calculated
+limit for this prototype, not measured goodput. The header is protected against
+random errors by the current CRC/FEC pipeline, but there is no independent
+header CRC beyond that link-frame CRC, no authentication, and no recovery
+mechanism for a corrupted length header.
+
+### Current framing limitations
+
+- The length is limited to 0..65535 bytes by its two-byte representation;
+  the one-second airtime limit is much smaller in practice.
+- Header and payload are separate convolutionally coded link frames. The
+  receiver carries the A0 frequency-shaping state across the boundary, but
+  the framing has not yet been evaluated under measured radio/audio channels.
+- The offline receiver still uses integer-sample acquisition and a configured
+  frequency-offset search grid.
+- This prototype does not add an application message type, source/destination
+  addressing, retransmission, or authentication.
