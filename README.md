@@ -123,6 +123,10 @@ These are initial simulation tools, not calibrated sensitivity or radio
 performance results.
 
 
+## Project closeout
+
+The current implementation boundary, verified software scope, and remaining device/release blockers are tracked in [the project closeout report](docs/project-closeout.md).
+
 ## Current protocol specification
 
 The current packet envelope, link coding, A0 waveform, GPS payload, ACK semantics, Android receive/transmit behavior, and explicit limitations are consolidated in [DX-4 protocol v1](docs/dx4-protocol-v1.md).
