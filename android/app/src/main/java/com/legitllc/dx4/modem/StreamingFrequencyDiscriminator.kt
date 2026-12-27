@@ -25,7 +25,7 @@ class StreamingFrequencyDiscriminator(
     private val minimumEnvelope: Double = 1e-8
 ) {
     private val taps: DoubleArray
-    private var history = DoubleArray(2 * halfLength)
+    private var history: DoubleArray
     private var inputCount = 0L
     private var previousAnalytic: ComplexSample? = null
     private var finished = false
@@ -39,6 +39,7 @@ class StreamingFrequencyDiscriminator(
             "minimumEnvelope must be finite and positive"
         }
         taps = makeHilbertTaps(halfLength)
+        history = DoubleArray(2 * halfLength)
     }
 
     val inputSamples: Long get() = inputCount
