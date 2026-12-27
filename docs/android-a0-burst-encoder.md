@@ -18,8 +18,9 @@ generation.
 - Protected length header: 36 symbols.
 - Hard maximum burst: 600 symbols / 48,000 PCM samples / 1 second.
 
-The implementation is `A0BurstCodec.encodeSelfDescribing`. It returns PCM16
-samples and metadata, but does not play the samples or access a radio.
+The implementation is `A0BurstCodec.encodeSelfDescribing`. Its PCM16 output is
+played by `AudioTrackTransmitter`, which applies the monotonic transmission
+gate. The app does not key or control radio PTT.
 
 ## Capacity
 
