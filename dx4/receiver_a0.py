@@ -95,10 +95,18 @@ def receive(samples: np.ndarray, preamble: np.ndarray, payload_symbols: int,
     known = np.asarray(preamble, dtype=np.int64)
     if x.ndim != 1 or known.ndim != 1 or known.size < 8:
         raise ValueError("one-dimensional samples and >=8 preamble symbols required")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must contain only finite values")
+    if np.any(known < 0) or np.any(known > 3):
+        raise ValueError("preamble symbols must be in [0, 3]")
     if payload_symbols < 0 or max_start_samples < 0:
         raise ValueError("payload_symbols and max_start_samples must be nonnegative")
     if not frequency_offsets_hz:
         raise ValueError("frequency_offsets_hz must not be empty")
+    if any(not np.isfinite(value) for value in frequency_offsets_hz):
+        raise ValueError("frequency offsets must be finite")
+    if not np.isfinite(noise_variance_hz2) or noise_variance_hz2 <= 0:
+        raise ValueError("noise_variance_hz2 must be finite and positive")
     total = known.size + payload_symbols
     sps = config.samples_per_symbol
     required_samples = total * sps
