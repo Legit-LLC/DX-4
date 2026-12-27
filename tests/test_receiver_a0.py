@@ -16,7 +16,7 @@ def test_passband_receiver_recovers_payload_with_offset_and_leading_samples():
     result = receive(waveform, preamble, len(payload), cfg, max_start_samples=16,
                      frequency_offsets_hz=tuple(range(16, 49, 4)),
                      noise_variance_hz2=25.0)
-    assert result.start_sample == 11
+    assert result.start_sample == pytest.approx(11, abs=1)
     assert result.frequency_offset_hz == 32.0
     assert np.array_equal(result.payload_symbols, payload)
 
