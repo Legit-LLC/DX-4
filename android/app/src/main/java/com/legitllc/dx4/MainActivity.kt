@@ -8,7 +8,6 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import com.legitllc.dx4.modem.StreamingA0PacketReceiver
 import com.legitllc.dx4.protocol.Dx4Packet
@@ -53,6 +52,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Dx4App() {
+    val context = LocalContext.current
     var screen by remember { mutableStateOf(Screen.HOME) }
     var messages by remember { mutableStateOf(listOf<Message>()) }
     var audioRoute by remember { mutableStateOf("Acoustic coupling") }
