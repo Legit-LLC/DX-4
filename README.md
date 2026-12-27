@@ -123,6 +123,10 @@ These are initial simulation tools, not calibrated sensitivity or radio
 performance results.
 
 
+## Current protocol specification
+
+The current packet envelope, link coding, A0 waveform, GPS payload, ACK semantics, Android receive/transmit behavior, and explicit limitations are consolidated in [DX-4 protocol v1](docs/dx4-protocol-v1.md).
+
 ## Android live packet reception
 
 The Android Radio screen now captures permission-gated 48 kHz mono PCM16
