@@ -233,6 +233,8 @@ private fun RadioScreen(
     var pipeline by remember { mutableStateOf(StreamingAudioDspPipeline()) }
     val packetReceiver = remember { StreamingA0PacketReceiver() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val currentPacketHandler = rememberUpdatedState(onPacketReceived)
+    val currentReceiveHandler = rememberUpdatedState(onReceiveChange)
     val capture = remember {
         AudioRecordCapture(
             onPcm = { pcm ->
@@ -242,7 +244,7 @@ private fun RadioScreen(
                     try {
                         val packet = PacketCodec.decode(decodedPayload)
                         mainHandler.post {
-                            onPacketReceived(packet)
+                            currentPacketHandler.value(packet)
                             captureStatus = "A complete A0 packet passed both link and application CRC checks."
                         }
                     } catch (failure: IllegalArgumentException) {
@@ -255,7 +257,7 @@ private fun RadioScreen(
             onFailure = { message ->
                 mainHandler.post {
                     captureStatus = message
-                    onReceiveChange(false)
+                    currentReceiveHandler.value(false)
                 }
             }
         )
@@ -296,7 +298,7 @@ private fun RadioScreen(
             capture.stop()
             if (!pipeline.isFinished) pipeline.finish()
             packetReceiver.reset()
-            onReceiveChange(false)
+            currentReceiveHandler.value(false)
         }
     }
 
@@ -314,7 +316,7 @@ private fun RadioScreen(
             Column(Modifier.weight(1f)) {
                 Text("Receive audio", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Captures microphone PCM and feeds the streaming frequency discriminator and symbol integrator.",
+                    "Captures microphone PCM, acquires A0 bursts, verifies link and packet CRCs, and delivers decoded packets to Messages.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -337,7 +339,7 @@ private fun RadioScreen(
         InfoCard("CAPTURE STATUS", if (receiveEnabled) "Active" else "Standby", captureStatus)
         InfoCard("SELECTED ROUTE", route, "Audio capture is local; no network or RF transmit path is connected.")
         Text(
-            "The current live path ends at fixed-clock symbol observations. Burst acquisition, timing recovery, packet decoding, and message delivery remain under development. This control never keys PTT or transmits.",
+            "Receive currently uses integer-sample acquisition and fixed nominal timing. Fractional timing recovery, sample-clock tracking, and noisy real-radio validation remain outstanding. This control never keys PTT or transmits.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
