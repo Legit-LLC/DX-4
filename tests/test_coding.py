@@ -54,12 +54,12 @@ def test_complete_link_round_trip(size):
     assert decoded == payload
 
 
-def test_link_pipeline_detects_corrupted_coded_bit():
-    encoded = encode_link_frame(b"payload")
+def test_link_pipeline_corrects_single_corrupted_coded_bit():
+    payload = b"payload"
+    encoded = encode_link_frame(payload)
     damaged = list(encoded.symbols)
     damaged[3] ^= 1
-    with pytest.raises(ValueError, match="CRC mismatch"):
-        decode_link_frame(damaged, encoded.input_length_bytes)
+    assert decode_link_frame(damaged, encoded.input_length_bytes) == payload
 
 
 def test_invalid_symbol_rejected():
