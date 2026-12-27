@@ -45,12 +45,6 @@ private enum class Screen(val label: String) {
     HOME("Home"), MESSAGES("Messages"), LOCATION("GPS"), RADIO("Radio"), SETTINGS("Settings")
 }
 
-private data class Message(
-    val body: String,
-    val direction: String = "Draft",
-    val packet: Dx4Packet? = null
-)
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,7 +56,9 @@ class MainActivity : ComponentActivity() {
 private fun Dx4App() {
     val context = LocalContext.current
     var screen by remember { mutableStateOf(Screen.HOME) }
-    var messages by remember { mutableStateOf(listOf<Message>()) }
+    val messageStore = remember(context) { MessageStore(context) }
+    var messages by remember(messageStore) { mutableStateOf(messageStore.load()) }
+    LaunchedEffect(messages) { messageStore.save(messages) }
     var audioRoute by remember { mutableStateOf("Acoustic coupling") }
     var receiveEnabled by remember { mutableStateOf(false) }
     var cwIdEnabled by remember { mutableStateOf(false) }
