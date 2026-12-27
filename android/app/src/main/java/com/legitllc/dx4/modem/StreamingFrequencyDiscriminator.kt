@@ -25,7 +25,7 @@ class StreamingFrequencyDiscriminator(
     private val minimumEnvelope: Double = 1e-8
 ) {
     private val taps: DoubleArray
-    private var history: DoubleArray
+    private lateinit var history: DoubleArray
     private var inputCount = 0L
     private var previousAnalytic: ComplexSample? = null
     private var finished = false
