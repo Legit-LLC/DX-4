@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import com.legitllc.dx4.audio.AudioRecordCapture
+import com.legitllc.dx4.modem.StreamingAudioDspPipeline
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -210,6 +212,55 @@ private fun RadioScreen(
     receiveEnabled: Boolean,
     onReceiveChange: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    var captureStatus by remember { mutableStateOf("Microphone is off.") }
+    var pipeline by remember { mutableStateOf(StreamingAudioDspPipeline()) }
+    val capture = remember {
+        AudioRecordCapture(
+            onPcm = { pcm -> pipeline.feed(pcm) },
+            onFailure = { message ->
+                captureStatus = message
+                onReceiveChange(false)
+            }
+        )
+    }
+
+    fun stopCapture() {
+        capture.stop()
+        if (!pipeline.isFinished) pipeline.finish()
+        captureStatus = "Microphone stopped. No RF transmission occurred."
+        onReceiveChange(false)
+    }
+
+    fun startCapture() {
+        try {
+            pipeline = StreamingAudioDspPipeline()
+            capture.start()
+            captureStatus = "Capturing 48 kHz mono PCM16; streaming DSP is active."
+            onReceiveChange(true)
+        } catch (failure: Exception) {
+            captureStatus = failure.message ?: "Unable to start microphone capture."
+            onReceiveChange(false)
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) startCapture()
+        else {
+            captureStatus = "Microphone permission was not granted."
+            onReceiveChange(false)
+        }
+    }
+
+    DisposableEffect(capture) {
+        onDispose {
+            capture.stop()
+            if (!pipeline.isFinished) pipeline.finish()
+        }
+    }
+
     PageColumn {
         PageTitle("Radio interface", "Audio routing and modem controls")
         Text("Connection method", fontWeight = FontWeight.SemiBold)
@@ -222,15 +273,32 @@ private fun RadioScreen(
         HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Receive monitor", fontWeight = FontWeight.SemiBold)
-                Text("UI state only; audio capture is not wired yet.", fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Receive audio", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Captures microphone PCM and feeds the streaming frequency discriminator and symbol integrator.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Switch(checked = receiveEnabled, onCheckedChange = onReceiveChange)
+            Switch(
+                checked = receiveEnabled,
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        stopCapture()
+                    } else {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context, Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) startCapture()
+                        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            )
         }
-        InfoCard("SELECTED ROUTE", route, "Hardware detection and audio DSP are upcoming.")
+        InfoCard("CAPTURE STATUS", if (receiveEnabled) "Active" else "Standby", captureStatus)
+        InfoCard("SELECTED ROUTE", route, "Audio capture is local; no network or RF transmit path is connected.")
         Text(
-            "No transmit action is available. The app will not key a radio or emit audio automatically.",
+            "The current live path ends at fixed-clock symbol observations. Burst acquisition, timing recovery, packet decoding, and message delivery remain under development. This control never keys PTT or transmits.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp
         )
