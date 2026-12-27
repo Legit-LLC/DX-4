@@ -63,11 +63,17 @@ private fun Dx4App() {
     var receiveEnabled by remember { mutableStateOf(false) }
     var cwIdEnabled by remember { mutableStateOf(false) }
     var transmitStatus by remember { mutableStateOf("No audio transmission started.") }
-    var nextSequence by remember { mutableIntStateOf(0) }
-    var sourceId by remember { mutableStateOf("") }
-    var destinationId by remember { mutableStateOf("") }
     val preferences = remember(context) {
         context.getSharedPreferences("dx4_radio_timing", Context.MODE_PRIVATE)
+    }
+    var nextSequence by remember(preferences) {
+        mutableIntStateOf(preferences.getInt("tx_next_sequence", 0))
+    }
+    var sourceIdPersisted by remember(preferences) {
+        mutableStateOf(preferences.getString("source_id", "") ?: "")
+    }
+    var destinationIdPersisted by remember(preferences) {
+        mutableStateOf(preferences.getString("destination_id", "") ?: "")
     }
     val bootCount = remember(context) {
         Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -100,6 +106,13 @@ private fun Dx4App() {
         try {
             val packetBytes = PacketCodec.encode(packet)
             val burst = A0BurstCodec.encodeSelfDescribing(packetBytes)
+            if (packet.type != PacketCodec.TYPE_ACK && nextSequence == packet.sequence) {
+                val next = (packet.sequence + 1) and 0xFFFF
+                check(preferences.edit().putInt("tx_next_sequence", next).commit()) {
+                    "Unable to persist the next packet sequence number."
+                }
+                nextSequence = next
+            }
             transmitStatus = "Preparing ${burst.durationMilliseconds.toInt()} ms audio burst."
             Thread({
                 try {
@@ -116,9 +129,6 @@ private fun Dx4App() {
                                     "Audio played · sequence ${packet.sequence}",
                                     packet
                                 )
-                                if (packet.type != PacketCodec.TYPE_ACK && nextSequence == packet.sequence) {
-                                    nextSequence = (packet.sequence + 1) and 0xFFFF
-                                }
                             }
                             else -> {
                                 transmitStatus = "Audio output stopped at the one-second limit; packet may be incomplete."
@@ -174,11 +184,17 @@ private fun Dx4App() {
                     )
                     Screen.MESSAGES -> MessagesScreen(
                         messages = messages,
-                        sourceId = sourceId,
-                        destinationId = destinationId,
+                        sourceId = sourceIdPersisted,
+                        destinationId = destinationIdPersisted,
                         transmitStatus = transmitStatus,
-                        onSourceIdChange = { sourceId = it },
-                        onDestinationIdChange = { destinationId = it },
+                        onSourceIdChange = { value ->
+                            sourceIdPersisted = value
+                            preferences.edit().putString("source_id", value).apply()
+                        },
+                        onDestinationIdChange = { value ->
+                            destinationIdPersisted = value
+                            preferences.edit().putString("destination_id", value).apply()
+                        },
                         onAddDraft = { body ->
                             messages = messages + Message(body)
                         },
@@ -197,7 +213,7 @@ private fun Dx4App() {
                         onSendAck = { received ->
                             val localSource = if (received.destination != 0) {
                                 received.destination
-                            } else sourceId.toIntOrNull() ?: -1
+                            } else sourceIdPersisted.toIntOrNull() ?: -1
                             if (localSource !in 0..65535) {
                                 transmitStatus = "Enter a valid source ID before acknowledging a broadcast packet."
                             } else {
@@ -215,10 +231,16 @@ private fun Dx4App() {
                         }
                     )
                     Screen.LOCATION -> LocationScreen(
-                        sourceId = sourceId,
-                        destinationId = destinationId,
-                        onSourceIdChange = { sourceId = it },
-                        onDestinationIdChange = { destinationId = it },
+                        sourceId = sourceIdPersisted,
+                        destinationId = destinationIdPersisted,
+                        onSourceIdChange = { value ->
+                            sourceIdPersisted = value
+                            preferences.edit().putString("source_id", value).apply()
+                        },
+                        onDestinationIdChange = { value ->
+                            destinationIdPersisted = value
+                            preferences.edit().putString("destination_id", value).apply()
+                        },
                         onTransmitGps = { fix, source, destination ->
                             val gpsPayload = GpsPayloadCodec.encode(
                                 GpsFixPayload(
