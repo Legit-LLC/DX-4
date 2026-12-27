@@ -32,8 +32,13 @@ of post-burst audio for the discriminator's fixed look-ahead.
 
 Valid application packet types currently have initial identifiers:
 - `1`: text, interpreted as UTF-8.
-- `2`: GPS, displayed as raw payload bytes in hexadecimal.
+- `2`: GPS, decoded as a version-1 fix payload and displayed as coordinates.
 - `3`: acknowledgement, displayed with its packet sequence number.
+
+The GPS screen can request a fresh location update or use Android's cached
+last-known fix. GPS transmission is user-triggered and uses the shared source
+and destination IDs. Received non-ACK packets expose a manual Send ACK action;
+the acknowledgement uses the received packet's sequence number.
 
 These type assignments and the GPS payload representation are initial
 application-layer conventions, not a finalized interoperability specification.
@@ -48,7 +53,7 @@ application-layer conventions, not a finalized interoperability specification.
   streaming soft-decision Viterbi implementation.
 - False-alarm and missed-packet performance in noisy real radio audio has not
   been measured.
-- GPS payload parsing, acknowledgement generation, retransmission state, and
+- Automatic ACK generation, retransmission state, ACK timeout handling, and
   persistent message storage are not yet implemented.
 
 ## Transmit boundary
