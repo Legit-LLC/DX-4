@@ -36,6 +36,8 @@ object A0BurstCodec {
     private val pulseTaps = doubleArrayOf(1.0, 2.0, 3.0, 2.0, 1.0)
     private val normalizedTaps = pulseTaps.map { it / pulseTaps.sum() }.toDoubleArray()
 
+    fun pulseMemory(): Int = normalizedTaps.size - 1
+
     fun knownPreamble(length: Int = PREAMBLE_SYMBOLS): IntArray {
         require(length >= 8) { "preamble must contain at least eight symbols" }
         var state = 0b101101
