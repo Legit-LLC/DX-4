@@ -1,5 +1,7 @@
 package com.legitllc.dx4.modem
 
+import kotlin.math.atan2
+
 /** Frequency estimates and the input sample index ending each phase interval. */
 data class FrequencyChunk(
     val frequencyHz: DoubleArray,
