@@ -95,17 +95,47 @@ object A0BurstDecoder {
         val lengthBytes = LinkCodec.decode(headerSymbols, HEADER_BYTES)
         val payloadLength = ((lengthBytes[0].toInt() and 0xFF) shl 8) or
             (lengthBytes[1].toInt() and 0xFF)
-        val payloadSymbolCount = LinkCodec.codedSymbolCount(payloadLength)
-        val totalSymbols = preamble.size + headerSymbolCount + payloadSymbolCount
+        var payloadSymbolCount = LinkCodec.codedSymbolCount(payloadLength)
+        var totalSymbols = preamble.size + headerSymbolCount + payloadSymbolCount
         require(totalSymbols <= A0BurstCodec.SYMBOL_RATE_HZ) {
             "declared payload exceeds the one-second A0 burst limit"
         }
-        val lastRequiredIndex = bestStart + totalSymbols * sps
+
+        // The preamble metric can prefer a start one sample late because the
+        // FIR analytic-signal warm-up includes the burst onset. When the
+        // capture ends exactly at the frame boundary plus filter look-ahead,
+        // clamp back to the latest start that still contains every interval.
+        val lastAvailableIndex = chunk.sampleIndices.last().toInt()
+        var analysisStart = minOf(bestStart, lastAvailableIndex - totalSymbols * sps)
+        require(analysisStart >= 0) {
+            "audio window is incomplete; include post-burst audio for discriminator look-ahead"
+        }
+
+        if (analysisStart != bestStart) {
+            val correctedHeaderObservations = symbolMeans(
+                frequencies, available, analysisStart + preamble.size * sps, headerSymbolCount
+            ).map { it - bestOffset }.toDoubleArray()
+            headerSymbols = A0SequenceDetector.decode(correctedHeaderObservations, preambleHistory)
+            val correctedLengthBytes = LinkCodec.decode(headerSymbols, HEADER_BYTES)
+            payloadLength = ((correctedLengthBytes[0].toInt() and 0xFF) shl 8) or
+                (correctedLengthBytes[1].toInt() and 0xFF)
+            payloadSymbolCount = LinkCodec.codedSymbolCount(payloadLength)
+            totalSymbols = preamble.size + headerSymbolCount + payloadSymbolCount
+            require(totalSymbols <= A0BurstCodec.SYMBOL_RATE_HZ) {
+                "declared payload exceeds the one-second A0 burst limit"
+            }
+            analysisStart = minOf(bestStart, lastAvailableIndex - totalSymbols * sps)
+            require(analysisStart >= 0) {
+                "audio window is incomplete; include post-burst audio for discriminator look-ahead"
+            }
+        }
+
+        val lastRequiredIndex = analysisStart + totalSymbols * sps
         require(lastRequiredIndex < available.size && available[lastRequiredIndex]) {
             "audio window is incomplete; include post-burst audio for discriminator look-ahead"
         }
 
-        val payloadStart = bestStart + (preamble.size + headerSymbolCount) * sps
+        val payloadStart = analysisStart + (preamble.size + headerSymbolCount) * sps
         val payloadObservations = symbolMeans(
             frequencies, available, payloadStart, payloadSymbolCount
         ).map { it - bestOffset }.toDoubleArray()
@@ -115,7 +145,7 @@ object A0BurstDecoder {
         val payloadSymbols = A0SequenceDetector.decode(payloadObservations, payloadHistory)
         val payload = LinkCodec.decode(payloadSymbols, payloadLength)
 
-        return A0DecodedBurst(payload, bestStart, bestOffset, bestMse)
+        return A0DecodedBurst(payload, analysisStart, bestOffset, bestMse)
     }
 
     private fun symbolMeans(
