@@ -40,6 +40,11 @@ data class Dx4Packet(
 object PacketCodec {
     const val CURRENT_VERSION = 1
     const val MAX_PAYLOAD = 1024
+
+    // Initial application type assignments; payload formats remain versioned separately.
+    const val TYPE_TEXT = 1
+    const val TYPE_GPS = 2
+    const val TYPE_ACK = 3
     private const val SYNC_A = 0xD3
     private const val SYNC_B = 0x91
     private const val HEADER_SIZE = 10
