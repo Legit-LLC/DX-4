@@ -30,8 +30,10 @@ from the received unicast packet. For a broadcast packet, the user-provided
 local source ID is used.
 
 ACKs use the same A0 encoder, AudioTrack output, and persistent 30-second
-transmission gate as text and GPS packets. They are user-triggered; automatic
-ACK generation, timeout/retry state, duplicate suppression, and delivery
-confirmation are not implemented. These packet-type assignments and ACK
-semantics are initial project conventions, not a finalized interoperability
-specification.
+transmission gate as text and GPS packets. They are user-triggered. Received
+ACKs update matching outgoing message status. Unacknowledged outgoing packets
+can be manually resent with the original sequence number; the same 30-second
+gate applies. Automatic ACK generation, automatic retries, timeout state,
+duplicate suppression, and delivery confirmation are not implemented. These
+packet-type assignments and ACK semantics are initial project conventions,
+not a finalized interoperability specification.
