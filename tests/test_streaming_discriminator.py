@@ -33,6 +33,13 @@ def test_streaming_discriminator_is_invariant_to_chunk_boundaries():
     assert chunked.warmup_remaining == 0
 
 
+@pytest.mark.parametrize("frequency_hz", [1120.0, 1640.0, 2120.0, 2680.0])
+def test_streaming_discriminator_covers_all_four_dx4_audio_states(frequency_hz):
+    samples = _tone(frequency_hz, 12_000, 48_000.0)
+    result = StreamingFrequencyDiscriminator().feed(samples)
+    assert abs(float(np.median(result.frequency_hz[500:])) - frequency_hz) < 1.0
+
+
 def test_streaming_discriminator_estimates_positive_audio_carrier():
     sample_rate = 48_000.0
     samples = _tone(1900.0, 12_000, sample_rate)
