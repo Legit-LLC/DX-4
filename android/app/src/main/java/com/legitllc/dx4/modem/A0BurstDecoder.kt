@@ -91,9 +91,9 @@ object A0BurstDecoder {
         ).map { it - bestOffset }.toDoubleArray()
         val preambleHistory = preamble.takeLast(A0BurstCodec.pulseMemory())
             .reversed().toIntArray()
-        val headerSymbols = A0SequenceDetector.decode(headerObservations, preambleHistory)
+        var headerSymbols = A0SequenceDetector.decode(headerObservations, preambleHistory)
         val lengthBytes = LinkCodec.decode(headerSymbols, HEADER_BYTES)
-        val payloadLength = ((lengthBytes[0].toInt() and 0xFF) shl 8) or
+        var payloadLength = ((lengthBytes[0].toInt() and 0xFF) shl 8) or
             (lengthBytes[1].toInt() and 0xFF)
         var payloadSymbolCount = LinkCodec.codedSymbolCount(payloadLength)
         var totalSymbols = preamble.size + headerSymbolCount + payloadSymbolCount
