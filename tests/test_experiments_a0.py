@@ -54,3 +54,17 @@ def test_sweep_rejects_invalid_sample_clock_error():
     with pytest.raises(ValueError, match="clock_error_ppm"):
         run_a0_snr_sweep(b"DX4", (20.0,), clock_error_ppm=-1_000_000.0)
 
+
+
+def test_high_snr_sweep_decodes_with_combined_carrier_clock_and_start_offsets():
+    point = run_a0_snr_sweep(
+        b"DX4",
+        (60.0,),
+        trials_per_point=1,
+        seed=20261226,
+        carrier_offset_hz=32.0,
+        clock_error_ppm=50.0,
+        leading_silence_samples=11,
+    )[0]
+    assert point.packet_errors == 0
+    assert point.acquisition_or_decode_failures == 0
