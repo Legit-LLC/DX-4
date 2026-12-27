@@ -53,8 +53,9 @@ application-layer conventions, not a finalized interoperability specification.
   streaming soft-decision Viterbi implementation.
 - False-alarm and missed-packet performance in noisy real radio audio has not
   been measured.
-- Automatic ACK generation, retransmission state, ACK timeout handling, and
-  persistent message storage are not yet implemented.
+- Automatic ACK generation, retransmission state, and ACK timeout handling
+  are not yet implemented. Message history is persisted locally in app-private
+  SharedPreferences; it is not encrypted by this project-specific store.
 
 ## Transmit boundary
 
