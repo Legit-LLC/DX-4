@@ -1,6 +1,7 @@
 package com.legitllc.dx4.modem
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 data class A0DecodedBurst(
     val payload: ByteArray,
@@ -69,42 +70,66 @@ object A0BurstDecoder {
     ): A0DecodedBurst {
         val peak = samples.maxOf { abs(it) }
         require(peak > 1e-6) { "input contains no detectable audio signal" }
-        val threshold = maxOf(peak * 0.05, 1e-5)
-        val onset = samples.indexOfFirst { abs(it) >= threshold }
-        require(onset >= 0) { "input contains no detectable burst onset" }
-
         val preamble = A0BurstCodec.knownPreamble()
         val headerSymbolCount = LinkCodec.codedSymbolCount(HEADER_BYTES)
         val minimumSymbols = preamble.size + headerSymbolCount
         val sps = A0BurstCodec.SAMPLES_PER_SYMBOL
-        val firstCandidate = (onset - MAXIMUM_START_SEARCH_SAMPLES).coerceAtLeast(0)
-        val lastCandidate = onset + MAXIMUM_START_SEARCH_SAMPLES
         val lastAvailableIndex = available.indexOfLast { it }
-        require(lastAvailableIndex >= 0 && lastCandidate + minimumSymbols * sps <= lastAvailableIndex) {
+        val maxStart = lastAvailableIndex - minimumSymbols * sps
+        require(lastAvailableIndex >= 0 && maxStart >= 0) {
             "audio window is too short to contain a complete preamble and length header"
         }
 
+        // Search the buffered window instead of trusting the first amplitude
+        // threshold crossing: speech, hum, or handling noise may precede a burst.
+        // Prefix sums make symbol means inexpensive during the coarse scan.
         val expectedPreamble = frequencyTrajectory(preamble)
-        var bestMse = Double.POSITIVE_INFINITY
-        var bestStart = -1
-        var bestOffset = 0.0
-        for (start in firstCandidate..lastCandidate) {
-            val observed = symbolMeans(frequencies, available, start, preamble.size)
-            for (offset in -80..80 step 4) {
-                var error = 0.0
-                for (i in expectedPreamble.indices) {
-                    val delta = observed[i] - offset - expectedPreamble[i]
-                    error += delta * delta
-                }
-                val mse = error / expectedPreamble.size
-                if (mse < bestMse) {
-                    bestMse = mse
-                    bestStart = start
-                    bestOffset = offset.toDouble()
-                }
+        val prefix = DoubleArray(frequencies.size + 1)
+        val invalidPrefix = IntArray(available.size + 1)
+        for (i in frequencies.indices) {
+            prefix[i + 1] = prefix[i] + if (available[i]) frequencies[i] else 0.0
+            invalidPrefix[i + 1] = invalidPrefix[i] + if (available[i]) 0 else 1
+        }
+
+        fun scoreAt(start: Int): Triple<Int, Double, Double>? {
+            val observed = DoubleArray(preamble.size)
+            for (symbol in preamble.indices) {
+                val first = start + symbol * sps + 1
+                val after = start + (symbol + 1) * sps + 1
+                if (first < 0 || after > available.size ||
+                    invalidPrefix[after] != invalidPrefix[first]) return null
+                observed[symbol] = (prefix[after] - prefix[first]) / sps
+            }
+            val averageOffset = observed.indices.sumOf {
+                observed[it] - expectedPreamble[it]
+            } / observed.size
+            val offset = (averageOffset.coerceIn(-80.0, 80.0) / 4.0)
+                .roundToInt() * 4.0
+            var error = 0.0
+            for (i in observed.indices) {
+                val delta = observed[i] - offset - expectedPreamble[i]
+                error += delta * delta
+            }
+            return Triple(start, offset, error / observed.size)
+        }
+
+        var coarseBest: Triple<Int, Double, Double>? = null
+        for (start in 0..maxStart step 8) {
+            val candidate = scoreAt(start) ?: continue
+            if (coarseBest == null || candidate.third < coarseBest.third) {
+                coarseBest = candidate
             }
         }
-        require(bestStart >= 0 && bestMse.isFinite()) { "preamble acquisition failed" }
+        require(coarseBest != null) { "preamble acquisition failed" }
+
+        var best = coarseBest
+        for (start in maxOf(0, coarseBest.first - 7)..minOf(maxStart, coarseBest.first + 7)) {
+            val candidate = scoreAt(start) ?: continue
+            if (candidate.third < best.third) best = candidate
+        }
+        val bestStart = best.first
+        val bestOffset = best.second
+        val bestMse = best.third
 
         val headerObservations = symbolMeans(
             frequencies, available, bestStart + preamble.size * sps, headerSymbolCount
