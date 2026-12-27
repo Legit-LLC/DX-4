@@ -11,7 +11,7 @@ class StreamingA0PacketReceiverTest {
     fun findsPacketAcrossArbitraryAudioChunkBoundaries() {
         val payload = "chunked streaming A0 receive".toByteArray()
         val burst = A0BurstCodec.encodeSelfDescribing(payload).pcm16
-        val capture = ShortArray(13 + burst.size + 65).also { burst.copyInto(it, 13) }
+        val capture = ShortArray(13 + burst.size + 65 + 4_800).also { burst.copyInto(it, 13) }
         val receiver = StreamingA0PacketReceiver()
         var decoded: ByteArray? = null
         var offset = 0
