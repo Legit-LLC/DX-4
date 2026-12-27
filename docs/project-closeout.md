@@ -53,9 +53,9 @@ a maximum-size one-second text packet. The incremental discriminator receiver
 was subsequently validated in run **#230**, which also passed both jobs.
 
 The workflow now uploads `app-debug.apk` as the `dx4-android-debug`
-artifact. GitHub Actions run **#234** passed both jobs and successfully
-published the artifact:
-[download the DX-4 Android debug artifact](https://github.com/Legit-LLC/DX-4/actions/runs/52080113686/artifacts/17964700299).
+artifact. GitHub Actions run **#236** passed both jobs and successfully
+published the latest verified artifact:
+[download the DX-4 Android debug artifact](https://github.com/Legit-LLC/DX-4/actions/runs/52080169613/artifacts/17964585720).
 The artifact is a debug build, not a production-signed release, and is retained
 for 14 days.
 
