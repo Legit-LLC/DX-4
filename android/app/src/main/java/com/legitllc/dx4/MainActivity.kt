@@ -6,12 +6,15 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationListener
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import com.legitllc.dx4.modem.StreamingA0PacketReceiver
 import com.legitllc.dx4.protocol.Dx4Packet
 import com.legitllc.dx4.protocol.PacketCodec
+import com.legitllc.dx4.protocol.GpsFixPayload
+import com.legitllc.dx4.protocol.GpsPayloadCodec
 import com.legitllc.dx4.audio.AudioRecordCapture
 import com.legitllc.dx4.audio.AudioTrackTransmitter
 import com.legitllc.dx4.modem.A0BurstCodec
@@ -36,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 
 private enum class Screen(val label: String) {
     HOME("Home"), MESSAGES("Messages"), LOCATION("GPS"), RADIO("Radio"), SETTINGS("Settings")
@@ -60,6 +64,8 @@ private fun Dx4App() {
     var cwIdEnabled by remember { mutableStateOf(false) }
     var transmitStatus by remember { mutableStateOf("No audio transmission started.") }
     var nextSequence by remember { mutableIntStateOf(0) }
+    var sourceId by remember { mutableStateOf("") }
+    var destinationId by remember { mutableStateOf("") }
     val preferences = remember(context) {
         context.getSharedPreferences("dx4_radio_timing", Context.MODE_PRIVATE)
     }
@@ -89,6 +95,45 @@ private fun Dx4App() {
         AudioTrackTransmitter(transmissionGate)
     }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+
+    fun playPacket(packet: Dx4Packet, description: String) {
+        try {
+            val packetBytes = PacketCodec.encode(packet)
+            val burst = A0BurstCodec.encodeSelfDescribing(packetBytes)
+            transmitStatus = "Preparing ${burst.durationMilliseconds.toInt()} ms audio burst."
+            Thread({
+                try {
+                    val result = audioTransmitter.transmit(burst.pcm16)
+                    mainHandler.post {
+                        when {
+                            result.exceededMaximum -> {
+                                transmitStatus = "Transmission gate reported an overrun; do not use this build for on-air operation."
+                            }
+                            result.samplesWritten == burst.pcm16.size -> {
+                                transmitStatus = "Audio burst played in ${result.durationMilliseconds} ms. PTT was not controlled by the app."
+                                messages = messages + Message(description, "Audio played · sequence ${packet.sequence}")
+                                if (nextSequence == packet.sequence) {
+                                    nextSequence = (packet.sequence + 1) and 0xFFFF
+                                }
+                            }
+                            else -> {
+                                transmitStatus = "Audio output stopped at the one-second limit; packet may be incomplete."
+                            }
+                        }
+                    }
+                } catch (failure: Exception) {
+                    mainHandler.post {
+                        transmitStatus = failure.message ?: "Audio transmission failed."
+                    }
+                }
+            }, "DX4-AudioTransmit").apply {
+                isDaemon = true
+                start()
+            }
+        } catch (failure: Exception) {
+            transmitStatus = failure.message ?: "Unable to encode this packet for A0."
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -125,56 +170,55 @@ private fun Dx4App() {
                     )
                     Screen.MESSAGES -> MessagesScreen(
                         messages = messages,
+                        sourceId = sourceId,
+                        destinationId = destinationId,
                         transmitStatus = transmitStatus,
+                        onSourceIdChange = { sourceId = it },
+                        onDestinationIdChange = { destinationId = it },
                         onAddDraft = { body ->
                             messages = messages + Message(body)
                         },
                         onTransmit = { body, source, destination ->
-                            try {
-                                val sequence = nextSequence
-                                val packet = Dx4Packet(
+                            playPacket(
+                                Dx4Packet(
                                     type = PacketCodec.TYPE_TEXT,
                                     source = source,
                                     destination = destination,
-                                    sequence = sequence,
+                                    sequence = nextSequence,
                                     payload = body.toByteArray(Charsets.UTF_8)
-                                )
-                                val packetBytes = PacketCodec.encode(packet)
-                                val burst = A0BurstCodec.encodeSelfDescribing(packetBytes)
-                                transmitStatus = "Preparing ${burst.durationMilliseconds.toInt()} ms audio burst."
-                                Thread({
-                                    try {
-                                        val result = audioTransmitter.transmit(burst.pcm16)
-                                        mainHandler.post {
-                                            when {
-                                                result.exceededMaximum -> {
-                                                    transmitStatus = "Transmission gate reported an overrun; do not use this build for on-air operation."
-                                                }
-                                                result.samplesWritten == burst.pcm16.size -> {
-                                                    transmitStatus = "Audio burst played in ${result.durationMilliseconds} ms. PTT was not controlled by the app."
-                                                    messages = messages + Message(body, "Audio played · sequence $sequence")
-                                                    nextSequence = (sequence + 1) and 0xFFFF
-                                                }
-                                                else -> {
-                                                    transmitStatus = "Audio output stopped at the one-second limit; packet may be incomplete."
-                                                }
-                                            }
-                                        }
-                                    } catch (failure: Exception) {
-                                        mainHandler.post {
-                                            transmitStatus = failure.message ?: "Audio transmission failed."
-                                        }
-                                    }
-                                }, "DX4-AudioTransmit").apply {
-                                    isDaemon = true
-                                    start()
-                                }
-                            } catch (failure: Exception) {
-                                transmitStatus = failure.message ?: "Unable to encode this message for A0."
-                            }
+                                ),
+                                body
+                            )
                         }
                     )
-                    Screen.LOCATION -> LocationScreen()
+                    Screen.LOCATION -> LocationScreen(
+                        sourceId = sourceId,
+                        destinationId = destinationId,
+                        onSourceIdChange = { sourceId = it },
+                        onDestinationIdChange = { destinationId = it },
+                        onTransmitGps = { fix, source, destination ->
+                            val gpsPayload = GpsPayloadCodec.encode(
+                                GpsFixPayload(
+                                    latitudeE7 = (fix.latitude * 10_000_000.0).roundToInt(),
+                                    longitudeE7 = (fix.longitude * 10_000_000.0).roundToInt(),
+                                    accuracyCentimeters = if (fix.hasAccuracy()) {
+                                        (fix.accuracy * 100.0).roundToInt().coerceIn(0, 0xFFFE)
+                                    } else GpsFixPayload.UNKNOWN_ACCURACY,
+                                    timestampEpochMs = fix.time.coerceAtLeast(0L)
+                                )
+                            )
+                            playPacket(
+                                Dx4Packet(
+                                    type = PacketCodec.TYPE_GPS,
+                                    source = source,
+                                    destination = destination,
+                                    sequence = nextSequence,
+                                    payload = gpsPayload
+                                ),
+                                "GPS fix ${"%.6f".format(fix.latitude)}, ${"%.6f".format(fix.longitude)}"
+                            )
+                        }
+                    )
                     Screen.RADIO -> RadioScreen(
                         route = audioRoute,
                         onRouteChange = { audioRoute = it },
