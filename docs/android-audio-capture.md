@@ -53,11 +53,14 @@ application-layer conventions, not a finalized interoperability specification.
 
 ## Transmit boundary
 
-The Kotlin A0 encoder can generate PCM16 bursts and enforces the 600-symbol /
-one-second limit. It is not connected to Android `AudioTrack`, a PTT
-interface, or the `TransmissionGate`. The app therefore does not yet transmit.
-The 30-second minimum start interval must be enforced at the eventual actual
-audio/PTT output boundary, not merely by a UI timer.
+The Kotlin A0 encoder generates PCM16 bursts and enforces the 600-symbol /
+one-second limit. `AudioTrackTransmitter` plays the encoded samples and uses
+`TransmissionGate` to enforce the one-second maximum and 30-second minimum
+start interval. The last start time is persisted across app process restarts;
+a device reboot fails closed for at least 30 seconds. Radio PTT is not
+controlled by the app and must be operated manually. The selected route in
+the app is informational; Android's active audio route determines the actual
+output device.
 
 ## Device validation still required
 
