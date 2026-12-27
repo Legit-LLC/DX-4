@@ -10,7 +10,7 @@ data class A0DecodedBurst(
 )
 
 /**
- * Offline packet decoder over a captured PCM16 audio window.
+ * Buffered packet decoder over captured PCM16 audio and indexed discriminator output.
  *
  * It uses the same indexed streaming discriminator as the live capture path,
  * searches a small integer-sample onset neighborhood, estimates carrier
@@ -25,7 +25,6 @@ object A0BurstDecoder {
     private const val HILBERT_HALF_LENGTH = 64
     private const val MAXIMUM_START_SEARCH_SAMPLES = 4
     private const val HEADER_BYTES = 2
-    private const val DEFAULT_NOISE_VARIANCE_HZ2 = 100.0
 
     fun decode(pcm16: ShortArray): A0DecodedBurst {
         require(pcm16.isNotEmpty()) { "audio capture is empty" }
@@ -47,7 +46,27 @@ object A0BurstDecoder {
                 available[index] = true
             }
         }
+        return decodeWithFrequencySeries(samples, frequencies, available)
+    }
 
+    internal fun decodePrecomputed(
+        pcm16: ShortArray,
+        frequencies: DoubleArray,
+        available: BooleanArray
+    ): A0DecodedBurst {
+        require(pcm16.isNotEmpty()) { "audio capture is empty" }
+        require(frequencies.size == pcm16.size && available.size == pcm16.size) {
+            "precomputed discriminator arrays must match the PCM window length"
+        }
+        val samples = DoubleArray(pcm16.size) { pcm16[it] / 32768.0 }
+        return decodeWithFrequencySeries(samples, frequencies, available)
+    }
+
+    private fun decodeWithFrequencySeries(
+        samples: DoubleArray,
+        frequencies: DoubleArray,
+        available: BooleanArray
+    ): A0DecodedBurst {
         val peak = samples.maxOf { abs(it) }
         require(peak > 1e-6) { "input contains no detectable audio signal" }
         val threshold = maxOf(peak * 0.05, 1e-5)
@@ -60,7 +79,8 @@ object A0BurstDecoder {
         val sps = A0BurstCodec.SAMPLES_PER_SYMBOL
         val firstCandidate = (onset - MAXIMUM_START_SEARCH_SAMPLES).coerceAtLeast(0)
         val lastCandidate = onset + MAXIMUM_START_SEARCH_SAMPLES
-        require(lastCandidate + minimumSymbols * sps <= samples.size - HILBERT_HALF_LENGTH - 1) {
+        val lastAvailableIndex = available.indexOfLast { it }
+        require(lastAvailableIndex >= 0 && lastCandidate + minimumSymbols * sps <= lastAvailableIndex) {
             "audio window is too short to contain a complete preamble and length header"
         }
 
@@ -105,7 +125,6 @@ object A0BurstDecoder {
         // FIR analytic-signal warm-up includes the burst onset. When the
         // capture ends exactly at the frame boundary plus filter look-ahead,
         // clamp back to the latest start that still contains every interval.
-        val lastAvailableIndex = chunk.sampleIndices.last().toInt()
         var analysisStart = minOf(bestStart, lastAvailableIndex - totalSymbols * sps)
         require(analysisStart >= 0) {
             "audio window is incomplete; include post-burst audio for discriminator look-ahead"
