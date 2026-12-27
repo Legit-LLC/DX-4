@@ -205,8 +205,16 @@ def decode_self_describing_burst(
     if np.asarray(samples).ndim != 1 or np.asarray(samples).size < required_samples:
         raise ValueError("waveform is too short for the declared payload length")
 
+    # Integer-sample preamble acquisition can be one sample late. When the
+    # burst ends exactly at the available buffer boundary, clamp to the
+    # latest start that still contains the complete declared frame.
+    sample_count = np.asarray(samples).size
+    analysis_start_sample = min(
+        header_detected.start_sample,
+        sample_count - total_symbols * waveform_config.samples_per_symbol,
+    )
     observations = discriminator_observations(
-        samples, waveform_config, header_detected.start_sample, total_symbols
+        samples, waveform_config, analysis_start_sample, total_symbols
     )
     payload_start = len(preamble) + header_symbol_count
     payload_observations = observations[payload_start:] - header_detected.frequency_offset_hz
