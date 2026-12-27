@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.os.Handler
+import android.os.Looper
+import com.legitllc.dx4.modem.StreamingA0PacketReceiver
+import com.legitllc.dx4.protocol.Dx4Packet
+import com.legitllc.dx4.protocol.PacketCodec
 import com.legitllc.dx4.audio.AudioRecordCapture
 import com.legitllc.dx4.modem.StreamingAudioDspPipeline
 import androidx.activity.ComponentActivity
@@ -94,7 +99,17 @@ private fun Dx4App() {
                         route = audioRoute,
                         onRouteChange = { audioRoute = it },
                         receiveEnabled = receiveEnabled,
-                        onReceiveChange = { receiveEnabled = it }
+                        onReceiveChange = { receiveEnabled = it },
+                        onPacketReceived = { packet ->
+                            val body = when (packet.type) {
+                                PacketCodec.TYPE_TEXT -> String(packet.payload, Charsets.UTF_8)
+                                PacketCodec.TYPE_GPS -> "GPS packet (${packet.payload.size} bytes): " +
+                                    packet.payload.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) }
+                                PacketCodec.TYPE_ACK -> "Acknowledgement for sequence ${packet.sequence}"
+                                else -> "Packet type ${packet.type} (${packet.payload.size} bytes)"
+                            }
+                            messages = messages + Message(body, "Received from ${packet.source}")
+                        }
                     )
                     Screen.SETTINGS -> SettingsScreen(
                         cwIdEnabled = cwIdEnabled,
@@ -210,17 +225,38 @@ private fun RadioScreen(
     route: String,
     onRouteChange: (String) -> Unit,
     receiveEnabled: Boolean,
-    onReceiveChange: (Boolean) -> Unit
+    onReceiveChange: (Boolean) -> Unit,
+    onPacketReceived: (Dx4Packet) -> Unit
 ) {
     val context = LocalContext.current
     var captureStatus by remember { mutableStateOf("Microphone is off.") }
     var pipeline by remember { mutableStateOf(StreamingAudioDspPipeline()) }
+    val packetReceiver = remember { StreamingA0PacketReceiver() }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val capture = remember {
         AudioRecordCapture(
-            onPcm = { pcm -> pipeline.feed(pcm) },
+            onPcm = { pcm ->
+                pipeline.feed(pcm)
+                val decodedPayload = packetReceiver.feed(pcm)
+                if (decodedPayload != null) {
+                    try {
+                        val packet = PacketCodec.decode(decodedPayload)
+                        mainHandler.post {
+                            onPacketReceived(packet)
+                            captureStatus = "A complete A0 packet passed both link and application CRC checks."
+                        }
+                    } catch (failure: IllegalArgumentException) {
+                        mainHandler.post {
+                            captureStatus = failure.message ?: "Decoded burst did not contain a valid DX-4 packet."
+                        }
+                    }
+                }
+            },
             onFailure = { message ->
-                captureStatus = message
-                onReceiveChange(false)
+                mainHandler.post {
+                    captureStatus = message
+                    onReceiveChange(false)
+                }
             }
         )
     }
@@ -228,6 +264,7 @@ private fun RadioScreen(
     fun stopCapture() {
         capture.stop()
         if (!pipeline.isFinished) pipeline.finish()
+        packetReceiver.reset()
         captureStatus = "Microphone stopped. No RF transmission occurred."
         onReceiveChange(false)
     }
@@ -258,6 +295,8 @@ private fun RadioScreen(
         onDispose {
             capture.stop()
             if (!pipeline.isFinished) pipeline.finish()
+            packetReceiver.reset()
+            onReceiveChange(false)
         }
     }
 
