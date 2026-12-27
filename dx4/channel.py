@@ -38,6 +38,7 @@ def apply_gain_and_clip(samples: np.ndarray, gain: float = 1.0, limit: float = 1
         raise ValueError("gain must be finite and nonnegative; limit must be finite and positive")
     return np.clip(np.asarray(samples, dtype=float) * gain, -limit, limit)
 
+
 def apply_sample_clock_offset(samples: np.ndarray, clock_error_ppm: float) -> np.ndarray:
     """Resample for receiver clock error relative to the transmitter.
 
