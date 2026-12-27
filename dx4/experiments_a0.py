@@ -12,7 +12,10 @@ import numpy as np
 
 from .burst_a0 import decode_burst, encode_burst
 from .candidate_a0 import DX4A0Config
-from .channel import add_awgn, apply_frequency_offset, apply_gain_and_clip
+from .channel import (
+    add_awgn, apply_frequency_offset, apply_gain_and_clip,
+    apply_sample_clock_offset,
+)
 from .coding import LinkConfig
 
 
@@ -67,6 +70,7 @@ def run_a0_snr_sweep(
     waveform_config: DX4A0Config = DX4A0Config(),
     link_config: LinkConfig = LinkConfig(),
     carrier_offset_hz: float = 0.0,
+    clock_error_ppm: float = 0.0,
     leading_silence_samples: int = 0,
     gain: float = 1.0,
     clip_limit: float = 1.0,
@@ -85,6 +89,8 @@ def run_a0_snr_sweep(
         raise ValueError("leading_silence_samples must be nonnegative")
     if not math.isfinite(carrier_offset_hz):
         raise ValueError("carrier_offset_hz must be finite")
+    if not math.isfinite(clock_error_ppm) or clock_error_ppm <= -1_000_000:
+        raise ValueError("clock_error_ppm must be finite and greater than -1e6")
     if not math.isfinite(receiver_metric_noise_variance_hz2) or receiver_metric_noise_variance_hz2 <= 0:
         raise ValueError("receiver metric noise variance must be finite and positive")
     if not snr_values_db or any(not math.isfinite(v) for v in snr_values_db):
@@ -94,7 +100,8 @@ def run_a0_snr_sweep(
     shifted = apply_frequency_offset(
         burst.samples, carrier_offset_hz, waveform_config.sample_rate
     ) if carrier_offset_hz else burst.samples.copy()
-    shaped = apply_gain_and_clip(shifted, gain=gain, limit=clip_limit)
+    clocked = apply_sample_clock_offset(shifted, clock_error_ppm)
+    shaped = apply_gain_and_clip(clocked, gain=gain, limit=clip_limit)
     if leading_silence_samples:
         shaped = np.concatenate((np.zeros(leading_silence_samples), shaped))
 
