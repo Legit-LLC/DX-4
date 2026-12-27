@@ -6,13 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class A0BurstDecoderTest {
-    private fun decodeWithDiagnostic(capture: ShortArray): A0DecodedBurst = try {
-        A0BurstDecoder.decode(capture)
-    } catch (failure: Exception) {
-        System.err.println("A0_DECODER_FAILURE: ${failure::class.java.simpleName}: ${failure.message}")
-        throw failure
-    }
-
     private fun captureWithLeadingAndTrailingSilence(
         burst: ShortArray,
         leading: Int = 11,
@@ -26,7 +19,7 @@ class A0BurstDecoderTest {
         val payload = "DX-4 live receive path".toByteArray()
         val encoded = A0BurstCodec.encodeSelfDescribing(payload)
         val capture = captureWithLeadingAndTrailingSilence(encoded.pcm16)
-        val decoded = decodeWithDiagnostic(capture)
+        val decoded = A0BurstDecoder.decode(capture)
         assertArrayEquals(payload, decoded.payload)
         assertTrue(kotlin.math.abs(decoded.startSample - 11) <= 1)
         assertEquals(0.0, decoded.frequencyOffsetHz, 4.0)
